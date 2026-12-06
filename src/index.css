@@ -1,5 +1,23 @@
 @layer ui-sdk;
 
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  size-adjust: 100.1%;
+  ascent-override: 96.78%;
+  descent-override: 24.1%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Source Serif 4 Fallback";
+  src: local("Times New Roman"), local("Liberation Serif"), local("Tinos");
+  size-adjust: 117.69%;
+  ascent-override: 88.03%;
+  descent-override: 28.47%;
+  line-gap-override: 0%;
+}
+
 :root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -10,9 +28,9 @@
   --ink-2: oklch(0.38 0 0);
   --surface: oklch(0.985 0 0);
   --dot: oklch(0.86 0 0);
-  --serif: "Source Serif 4 Variable", "Iowan Old Style", Georgia, serif;
+  --serif: "Source Serif 4 Variable", "Source Serif 4 Fallback", serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --sans: "Inter Variable", "Helvetica Neue", Arial, sans-serif;
+  --sans: "Inter Variable", "Inter Fallback", sans-serif;
   --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.06), 0 1px 1px oklch(0 0 0 / 0.04);
   --shadow-md: 0 4px 12px oklch(0 0 0 / 0.08), 0 1px 3px oklch(0 0 0 / 0.06);
   color-scheme: light;
@@ -159,6 +177,19 @@ body[data-dragging] {
 
 .key-challenge:hover:not(:disabled):not([data-disabled]) {
   background: var(--ink-2);
+}
+
+.key-swap {
+  display: grid;
+}
+
+.key-swap > span {
+  grid-area: 1 / 1;
+  text-align: center;
+}
+
+.key-swap > span:not([data-visible]) {
+  visibility: hidden;
 }
 
 .key-small {
@@ -966,7 +997,7 @@ mark[data-tension] {
 
 @media (max-width: 1680px) {
   .rail {
-    gap: 14px;
+    gap: 10px;
     padding-inline: 20px;
   }
 
@@ -978,16 +1009,16 @@ mark[data-tension] {
   }
 
   .key {
-    padding: 0 12px;
+    padding: 0 10px;
     letter-spacing: 0.08em;
   }
 
   .key-challenge {
-    padding: 0 16px;
+    padding: 0 14px;
   }
 
   .ink-option {
-    padding-inline: 7px;
+    padding-inline: 6px;
     letter-spacing: 0.08em;
   }
 }

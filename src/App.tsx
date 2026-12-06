@@ -216,7 +216,10 @@ export function App() {
         <div className="socrates-bay">
           {/* The run is not returned: an agent's press would wait on it while the run's own agent.act waits behind that press. */}
           <Button className="key key-challenge" onClick={() => void challenge()} onPointerDown={() => play("click")} disabled={!runner || thinking} aria-busy={thinking || undefined}>
-            {thinking ? "Socrates is reading…" : "Challenge my board"}
+            <span className="key-swap">
+              <span data-visible={!thinking || undefined} aria-hidden={thinking || undefined}>Challenge my board</span>
+              <span data-visible={thinking || undefined} aria-hidden={!thinking || undefined}>Socrates is reading…</span>
+            </span>
           </Button>
           <span className="runner-plate" title={runner?.name === "live" ? "Claude Opus 5.5 through the AI SDK" : "Deterministic counter-quotes, no API key"}>
             {runner?.name === "live" ? "Live Socrates" : "Scripted Socrates"}
