@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { apply } from "./apply"
-import { emptyBoard, type Board, type Command } from "./model"
+import { CARD_HEIGHT, CARD_WIDTH, emptyBoard, type Board, type Command } from "./model"
 import { locateQuote, passages, quoteOf } from "./text"
 
 const run = (...commands: Command[]) => commands.reduce(apply, emptyBoard)
@@ -83,6 +83,15 @@ describe("apply", () => {
     expect(board.groups.g4).toBeDefined()
     board = apply(board, { type: "removeCard", id: "c1" })
     expect(board.groups).toEqual({})
+  })
+
+  test("filing cards gathers them into a grid that starts at the first card picked", () => {
+    let board = apply(twoCards(), { type: "addCard", card: { quote: "third", x: 900, y: 700 } })
+    board = apply(board, { type: "group", ids: ["c3", "c1", "c2"], label: "Thesis" })
+    const at = (id: string) => [board.cards[id].x, board.cards[id].y]
+    expect(at("c3")).toEqual([900, 700])
+    expect(at("c1")).toEqual([900 + CARD_WIDTH + 28, 700])
+    expect(at("c2")).toEqual([900, 700 + CARD_HEIGHT + 28])
   })
 
   test("group needs two cards and moves members out of an older folder", () => {

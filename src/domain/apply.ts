@@ -1,4 +1,6 @@
 import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
   RELATIONS,
   TAGS,
   type Board,
@@ -13,6 +15,8 @@ import {
 } from "./model"
 
 type Handlers = { [K in Command["type"]]: (board: Board, command: Extract<Command, { type: K }>) => Board }
+
+const FILED_GAP = 28
 
 const list = (ids: readonly string[]) => (ids.length ? ids.join(", ") : "none")
 
@@ -143,7 +147,16 @@ const handlers: Handlers = {
     const label = command.label?.trim() || "Folder"
     const { id, seq } = freshId(board, "g", command.id, board.groups)
     const cards = { ...board.cards }
-    for (const member of members) cards[member.id] = { ...member, groupId: id as GroupId }
+    const columns = Math.ceil(Math.sqrt(members.length))
+    const [anchor] = members
+    members.forEach((member, index) => {
+      cards[member.id] = {
+        ...member,
+        groupId: id as GroupId,
+        x: anchor.x + (index % columns) * (CARD_WIDTH + FILED_GAP),
+        y: anchor.y + Math.floor(index / columns) * (CARD_HEIGHT + FILED_GAP),
+      }
+    })
     return dropEmptyGroups({ ...board, seq, cards, groups: { ...board.groups, [id]: { id: id as GroupId, label } } })
   },
 
