@@ -1,9 +1,10 @@
-type Brand<T, B extends string> = T & { readonly __brand: B }
+import type { BlockId, Locator } from "./book"
+
+export type Brand<T, B extends string> = T & { readonly __brand: B }
 
 export type CardId = Brand<string, "CardId">
 export type EdgeId = Brand<string, "EdgeId">
 export type GroupId = Brand<string, "GroupId">
-export type PassageId = Brand<string, "PassageId">
 
 export const TAGS = ["claim", "assumption", "counterexample", "refuted"] as const
 export type Tag = (typeof TAGS)[number]
@@ -13,12 +14,6 @@ export type Relation = (typeof RELATIONS)[number]
 
 export type Author = "reader" | "socrates"
 
-export interface Span {
-  passageId: PassageId
-  start: number
-  end: number
-}
-
 export interface Point {
   x: number
   y: number
@@ -27,7 +22,7 @@ export interface Point {
 export interface Card extends Point {
   id: CardId
   quote: string
-  span: Span | null
+  span: Locator | null
   tag: Tag
   author: Author
   groupId: GroupId | null
@@ -50,7 +45,7 @@ export interface Tension {
   cardId: CardId
   targetId: CardId
   edgeId: EdgeId
-  passageId: PassageId
+  blockId: BlockId
   question: string
 }
 
@@ -66,7 +61,7 @@ export interface Board {
 export interface NewCard extends Point {
   id?: string
   quote: string
-  span?: Span | null
+  span?: Locator | null
   tag?: Tag
   author?: Author
 }

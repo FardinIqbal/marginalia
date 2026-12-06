@@ -1,8 +1,7 @@
 import { freeSpot } from "../board/geometry"
 import { CARD_HEIGHT, CARD_WIDTH, type Board, type Card, type Tension } from "../domain/model"
-import { quoteOf } from "../domain/text"
 import type { Agent } from "./bridge"
-import { counterQuotes, THESIS, type CounterQuote } from "./counterQuotes"
+import { counterQuotes, republicText, THESIS, type CounterQuote } from "./counterQuotes"
 import type { ChallengeReport, SocraticRunner } from "./runner"
 
 const words = (text: string) => new Set(text.toLowerCase().match(/[a-z]+/g) ?? [])
@@ -39,10 +38,8 @@ export function weakestClaim(board: Board): Card | null {
 }
 
 export function pickCounter(board: Board, target: Card): CounterQuote | null {
-  const used = new Set(
-    board.order.map((id) => board.cards[id].span).filter(Boolean).map((s) => `${s!.passageId}:${s!.start}`),
-  )
-  const fresh = counterQuotes.filter((q) => !used.has(`${q.span.passageId}:${q.span.start}`))
+  const used = board.order.flatMap((id) => board.cards[id].span ?? [])
+  const fresh = counterQuotes.filter((q) => !used.some((s) => s.blockId === q.span.blockId && s.start < q.span.end && q.span.start < s.end))
   if (!fresh.length) return null
   const vocabulary = words(target.quote)
   const overlap = (q: CounterQuote) => q.keywords.filter((k) => vocabulary.has(k)).length
@@ -68,7 +65,7 @@ export function createScriptedRunner(agent: Agent): SocraticRunner {
             {
               ref,
               action: "addCard",
-              args: [{ id: freeId(board, "t"), quote: quoteOf(THESIS), span: THESIS, x: 120, y: 160, tag: "claim", author: "socrates" }],
+              args: [{ id: freeId(board, "t"), quote: republicText.quoteOf(THESIS), span: THESIS, x: 120, y: 160, tag: "claim", author: "socrates" }],
             },
           ],
         })
@@ -88,7 +85,7 @@ export function createScriptedRunner(agent: Agent): SocraticRunner {
         cardId: cardId as Tension["cardId"],
         targetId: target.id,
         edgeId: edgeId as Tension["edgeId"],
-        passageId: counter.span.passageId,
+        blockId: counter.span.blockId,
         question: counter.question,
       }
       const result = await agent.act({
@@ -96,7 +93,7 @@ export function createScriptedRunner(agent: Agent): SocraticRunner {
           {
             ref,
             action: "addCard",
-            args: [{ id: cardId, quote: quoteOf(counter.span), span: counter.span, x: spot.x, y: spot.y, tag: "counterexample", author: "socrates" }],
+            args: [{ id: cardId, quote: republicText.quoteOf(counter.span), span: counter.span, x: spot.x, y: spot.y, tag: "counterexample", author: "socrates" }],
           },
           { ref, action: "connect", args: [cardId, target.id, "contradicts", "socrates", edgeId] },
           { ref, action: "markTension", args: [tension] },

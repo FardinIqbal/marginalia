@@ -49,6 +49,14 @@ describe("scripted Socrates", () => {
     expect(handle.board.cards[first.cardId].quote).not.toBe(handle.board.cards[second.cardId].quote)
   })
 
+  test("never answers a card with a quote that overlaps one already on the board", async () => {
+    const { handle } = renderBoard(boardOf())
+    const overlapping = "is not only obedience to the interest of the stronger"
+    act(() => void handle.api()!.addCard({ quote: overlapping, x: 80, y: 120 }))
+    const report = await act(() => handle.asAgentRun(() => createScriptedRunner(agent).challenge()))
+    expect(handle.board.cards[report.cardId].span?.blockId).not.toBe("p043")
+  })
+
   test("weakestClaim prefers the most contradicted, least supported claim", () => {
     const board = boardOf(
       { type: "addCard", card: { quote: "a", x: 0, y: 0 } },
@@ -102,8 +110,8 @@ describe("live Socrates on the AI SDK", () => {
 
     expect(model.doGenerateCalls).toHaveLength(3)
     expect(report).toMatchObject({ runner: "live", cardId: "s1", targetId: "c1", question: "Whom does the art of ruling serve?" })
-    expect(handle.board.cards.s1.span?.passageId).toBe("p091")
-    expect(handle.board.tension?.passageId).toBe("p091")
+    expect(handle.board.cards.s1.span?.blockId).toBe("p091")
+    expect(handle.board.tension?.blockId).toBe("p091")
     act(() => void handle.undo())
     expect(handle.board).toEqual(thesis)
   })

@@ -3,14 +3,15 @@ import { Button } from "@ui-sdk/react/button"
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle } from "@ui-sdk/react/popover"
 import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
-import type { Board, Span } from "../domain/model"
-import { passage, passages } from "../domain/text"
+import type { BookText, Locator, TextBlock } from "../domain/book"
+import type { Board } from "../domain/model"
 import { scrollBehavior } from "../motion"
 
-export type Pending = { span: Span; quote: string; range: Range }
+export type Pending = { span: Locator; quote: string; range: Range }
 
 type Props = {
   board: Board
+  text: BookText
   activeCard: string | null
   onMakeCard: (pending: Pending) => void
   onDropCard: (pending: Pending, clientX: number, clientY: number) => boolean
@@ -40,43 +41,44 @@ function offsetWithin(root: Element, node: Node, offset: number) {
   return range.toString().length
 }
 
-function readSelection(container: HTMLElement): Pending | null {
+function readSelection(container: HTMLElement, book: BookText): Pending | null {
   const selection = window.getSelection()
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null
   const range = selection.getRangeAt(0)
   const startEl = (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement)?.closest<HTMLElement>("[data-passage-text]")
   if (!startEl || !container.contains(startEl)) return null
-  const passageId = startEl.dataset.passageText!
-  const text = passage(passageId).text
+  const blockId = startEl.dataset.passageText!
+  const text = book.block(blockId)?.text
+  if (text === undefined) return null
   let start = offsetWithin(startEl, range.startContainer, range.startOffset)
   let end = startEl.contains(range.endContainer) ? offsetWithin(startEl, range.endContainer, range.endOffset) : text.length
   while (start < end && /\s/.test(text[start])) start += 1
   while (end > start && /\s/.test(text[end - 1])) end -= 1
   if (end - start < 3) return null
-  return { span: { passageId: passage(passageId).id, start, end }, quote: text.slice(start, end), range: range.cloneRange() }
+  return { span: book.locatorAt(blockId, start, end), quote: text.slice(start, end), range: range.cloneRange() }
 }
 
-export function Reader({ board, activeCard, onMakeCard, onDropCard, onMarkPress, onClick }: Props) {
+export function Reader({ board, text: book, activeCard, onMakeCard, onDropCard, onMarkPress, onClick }: Props) {
   const container = useRef<HTMLElement>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   const makeHint = useShortcutHint("mod+enter")
 
-  const marksByPassage = useMemo(() => {
+  const marksByBlock = useMemo(() => {
     const map = new Map<string, { id: string; start: number; end: number }[]>()
     for (const id of board.order) {
       const span = board.cards[id].span
       if (!span) continue
-      const list = map.get(span.passageId) ?? []
+      const list = map.get(span.blockId) ?? []
       list.push({ id, start: span.start, end: span.end })
-      map.set(span.passageId, list)
+      map.set(span.blockId, list)
     }
     return map
   }, [board])
 
   const tension = board.tension
   const capture = useCallback(() => {
-    if (container.current) setPending(readSelection(container.current))
-  }, [])
+    if (container.current) setPending(readSelection(container.current, book))
+  }, [book])
 
   const make = useCallback(() => {
     if (!pending) return
@@ -97,7 +99,7 @@ export function Reader({ board, activeCard, onMakeCard, onDropCard, onMarkPress,
 
   useEffect(() => {
     if (!tension) return
-    const el = container.current?.querySelector<HTMLElement>(`[data-passage="${tension.passageId}"]`)
+    const el = container.current?.querySelector<HTMLElement>(`[data-passage="${tension.blockId}"]`)
     el?.scrollIntoView({ block: "center", behavior: scrollBehavior() })
   }, [tension])
 
@@ -133,15 +135,17 @@ export function Reader({ board, activeCard, onMakeCard, onDropCard, onMarkPress,
         <h1 className="reader-title">The Republic, Book I</h1>
         <p className="reader-sub">Socrates and Thrasymachus on justice as the interest of the stronger. Plato, translated by Benjamin Jowett.</p>
       </header>
-      {passages.map((p) => {
-        const marks = marksByPassage.get(p.id) ?? []
+      {book.book.sections.flatMap((section) => section.blocks.filter((b): b is TextBlock => b.kind === "text")).map((p) => {
+        const marks = marksByBlock.get(p.id) ?? []
         const parts = segments(p.text, marks)
         return (
-          <section key={p.id} className="passage" data-passage={p.id} data-speaker={p.speaker} data-tension={tension?.passageId === p.id ? "" : undefined}>
-            <span className="stephanus" aria-label={`Stephanus ${p.stephanus}`}>
-              {p.stephanus}
-            </span>
-            {p.speaker !== "Narrator" && <span className="speaker">{p.speaker}</span>}
+          <section key={p.id} className="passage" data-passage={p.id} data-speaker={p.speaker} data-tension={tension?.blockId === p.id ? "" : undefined}>
+            {p.margin && (
+              <span className="stephanus" aria-label={`Stephanus ${p.margin}`}>
+                {p.margin}
+              </span>
+            )}
+            {p.speaker && <span className="speaker">{p.speaker}</span>}
             <p className="passage-text" data-passage-text={p.id}>
               {parts.map((seg) => {
                 const text = p.text.slice(seg.start, seg.end)

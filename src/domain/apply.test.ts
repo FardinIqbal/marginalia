@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { apply } from "./apply"
 import { CARD_HEIGHT, CARD_WIDTH, emptyBoard, type Board, type Command } from "./model"
-import { locateQuote, passages, quoteOf } from "./text"
 
 const run = (...commands: Command[]) => commands.reduce(apply, emptyBoard)
 
@@ -74,7 +73,7 @@ describe("apply", () => {
     board = apply(board, { type: "group", ids: ["c1", "c2"], label: "Thesis" })
     board = apply(board, {
       type: "markTension",
-      tension: { cardId: "c2", targetId: "c1", edgeId: "e3", passageId: passages[0].id, question: "Why?" } as never,
+      tension: { cardId: "c2", targetId: "c1", edgeId: "e3", blockId: "p001", question: "Why?" } as never,
     })
     board = apply(board, { type: "removeCard", id: "c2" })
     expect(board.order).toEqual(["c1"])
@@ -92,19 +91,12 @@ describe("apply", () => {
     expect(() => apply(board, { type: "unknown" } as never)).toThrow(/Unknown command/)
   })
 
-  test("a span must hold its quote, and a tension must name the arrow between its cards", () => {
-    const phrase = "justice is nothing else than the interest of the stronger"
-    const span = locateQuote(phrase)!
-    expect(() => apply(emptyBoard, { type: "addCard", card: { quote: "might makes right", span, x: 0, y: 0 } })).toThrow(/does not hold/)
-    expect(() => apply(emptyBoard, { type: "addCard", card: { quote: phrase, span: { ...span, passageId: "p999" as never }, x: 0, y: 0 } })).toThrow(/does not hold/)
-
+  test("a tension must name the arrow between its cards", () => {
     let board = apply(twoCards(), { type: "addCard", card: { quote: "third", x: 0, y: 300 } })
     board = apply(board, { type: "connect", from: "c2", to: "c1", relation: "supports" })
     const edgeId = Object.keys(board.edges)[0]
-    const tension = { cardId: "c3", targetId: "c1", edgeId, passageId: passages[0].id, question: "Why?" } as never
+    const tension = { cardId: "c3", targetId: "c1", edgeId, blockId: "p001", question: "Why?" } as never
     expect(() => apply(board, { type: "markTension", tension })).toThrow(/not from c3 to c1/)
-    const unknownPassage = { cardId: "c2", targetId: "c1", edgeId, passageId: "p999", question: "Why?" } as never
-    expect(() => apply(board, { type: "markTension", tension: unknownPassage })).toThrow(/No passage/)
   })
 
   test("a change that changes nothing returns the same board", () => {
@@ -135,7 +127,7 @@ describe("apply", () => {
 
   test("markTension checks its references; clearTension clears", () => {
     const base = apply(twoCards(), { type: "connect", from: "c2", to: "c1", relation: "contradicts" })
-    const tension = { cardId: "c2", targetId: "c1", edgeId: "e3", passageId: passages[0].id, question: "Then?" }
+    const tension = { cardId: "c2", targetId: "c1", edgeId: "e3", blockId: "p001", question: "Then?" }
     const marked = apply(base, { type: "markTension", tension: tension as never })
     expect(marked.tension?.question).toBe("Then?")
     expect(() => apply(base, { type: "markTension", tension: { ...tension, edgeId: "e9" } as never })).toThrow(/No arrow/)
@@ -145,13 +137,5 @@ describe("apply", () => {
   test("restore replaces the board", () => {
     const board = twoCards()
     expect(apply(emptyBoard, { type: "restore", board })).toBe(board)
-  })
-})
-
-describe("text", () => {
-  test("the thesis is verbatim Jowett", () => {
-    const span = locateQuote("“justice is nothing else than the interest of the stronger”")
-    expect(span && quoteOf(span)).toBe("justice is nothing else than the interest of the stronger")
-    expect(locateQuote("justice is merely convention")).toBeNull()
   })
 })

@@ -23,8 +23,9 @@ type Props = Omit<BoardOptions, "value"> & {
   apiRef: Ref<BoardApi>
 } & Omit<PartProps<"div">, "defaultValue">
 
-export function Board({ board, apiRef, defaultValue, onValueChange, relation, onCardMenu, onEdgeMenu, onCardFocus, ...props }: Props) {
+export function Board({ board, text, apiRef, defaultValue, onValueChange, relation, onCardMenu, onEdgeMenu, onCardFocus, ...props }: Props) {
   const handle = usePrimitive(argumentBoard, {
+    text,
     defaultValue,
     onValueChange,
     relation,
@@ -64,14 +65,14 @@ export function Board({ board, apiRef, defaultValue, onValueChange, relation, on
         {board.order.map((id) => {
           const card = board.cards[id]
           return (
-            <parts.Card key={id} value={id} className="card" data-card={id} aria-label={cardLabel(board, id)}>
+            <parts.Card key={id} value={id} className="card" data-card={id} aria-label={cardLabel(board, id, text)}>
               <span className="card-tab" data-tag={card.tag}>
                 {TAG_LABELS[card.tag]}
               </span>
               <span className="card-id">{id}</span>
               <blockquote className="card-quote">{card.quote}</blockquote>
               <span className="card-meta">
-                {sourceLine(card)}
+                {sourceLine(card, text)}
                 {card.author === "socrates" ? " · Socrates" : ""}
               </span>
               <parts.Port value={`${id}:left`} className="port port-left" />

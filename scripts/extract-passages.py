@@ -1,6 +1,6 @@
 """Extract the Thrasymachus exchange (Republic 336b-354c) from Project Gutenberg #1497.
 
-Usage: python3 -I scripts/extract-passages.py <path to pg1497.txt> > src/domain/passages.json
+Usage: python3 -I scripts/extract-passages.py <path to pg1497.txt> > src/books/republic.json
 
 The wording is copied verbatim; only line wrapping is joined. Speakers come from
 explicit tags ("I said", "said Polemarchus") and otherwise from alternation.

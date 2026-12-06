@@ -1,14 +1,23 @@
-import type { Span } from "../domain/model"
-import { spanOf } from "../domain/text"
+import { republic } from "../books/republic"
+import { indexBook, type Locator } from "../domain/book"
+
+// Socrates argues from the Republic only, whichever book the reader has open.
+export const republicText = indexBook(republic)
 
 export interface CounterQuote {
-  span: Span
+  span: Locator
   keywords: string[]
   question: string
 }
 
-const entry = (passageId: string, phrase: string, keywords: string[], question: string): CounterQuote => ({
-  span: spanOf(passageId, phrase),
+function spanOf(blockId: string, phrase: string): Locator {
+  const span = republicText.locate(phrase)
+  if (span?.blockId !== blockId) throw new Error(`"${phrase}" is not in ${blockId}.`)
+  return span
+}
+
+const entry = (blockId: string, phrase: string, keywords: string[], question: string): CounterQuote => ({
+  span: spanOf(blockId, phrase),
   keywords,
   question,
 })

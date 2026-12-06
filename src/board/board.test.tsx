@@ -1,7 +1,8 @@
 import { act, fireEvent, screen } from "@testing-library/react"
 import { describe, expect, test } from "vitest"
 import { agent } from "../agent/bridge"
-import { boardOf, renderBoard } from "../test/harness"
+import type { NewCard } from "../domain/model"
+import { boardOf, renderBoard, text } from "../test/harness"
 
 const seeded = boardOf(
   { type: "addCard", card: { quote: "justice is nothing else than the interest of the stronger", x: 40, y: 80 } },
@@ -107,6 +108,29 @@ describe("board primitive", () => {
     )
     expect(result.ok).toBe(false)
     expect(result.error?.message).toMatch(/verbatim/)
+  })
+
+  test("a span must hold its quote in the book", () => {
+    const { handle } = renderBoard(seeded)
+    const phrase = "justice is nothing else than the interest of the stronger"
+    const span = text.locate(phrase)!
+    const add = (card: NewCard) => () => handle.api()!.addCard(card)
+    expect(add({ quote: "might makes right", span, x: 0, y: 0 })).toThrow(/does not hold/)
+    expect(add({ quote: phrase, span: { ...span, blockId: "p999" as never }, x: 0, y: 0 })).toThrow(/does not hold/)
+    expect(add({ quote: phrase, span: { ...span, end: span.end + 1 }, x: 0, y: 0 })).toThrow(/does not hold/)
+    expect(handle.board).toEqual(seeded)
+    act(() => void handle.api()!.addCard({ quote: phrase, span, x: 0, y: 0 }))
+    expect(handle.board.cards.c3.span).toEqual(span)
+  })
+
+  test("a tension must name a block in the book", () => {
+    const { handle } = renderBoard(seeded)
+    act(() => void handle.api()!.connect("c2", "c1", "contradicts"))
+    const mark = (blockId?: string) => () => handle.api()!.markTension({ cardId: "c2" as never, targetId: "c1" as never, blockId: blockId as never, question: "Why?" })
+    expect(mark()).toThrow("Card c2 has no source passage.")
+    expect(mark("p999")).toThrow('No passage "p999".')
+    act(() => void mark("p020")())
+    expect(handle.board.tension?.blockId).toBe("p020")
   })
 
   test("user handlers and agent steps share the same api", () => {

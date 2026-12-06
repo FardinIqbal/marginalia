@@ -15,7 +15,7 @@ import {
 } from "@ui-sdk/core"
 import { apply } from "../domain/apply"
 import { CARD_HEIGHT, CARD_WIDTH, emptyBoard, nextTag, type Board, type Command, type NewCard, type Relation, type Tag, type Tension } from "../domain/model"
-import { locateQuote } from "../domain/text"
+import type { BookText, Locator } from "../domain/book"
 import { curve, edgeEnds, edgeLabelSpot, folderBox, link, linkToPoint, placed, SURFACE_HEIGHT, SURFACE_WIDTH } from "./geometry"
 
 export type BoardChangeDetails = ChangeDetails
@@ -29,6 +29,7 @@ export type BoardOptions = {
   onEdgeMenu?: (id: string, el: HTMLElement) => void
   onCardFocus?: (id: string) => void
   describe?: (id: string) => string
+  text: BookText
 }
 
 type BoardState = {
@@ -49,6 +50,19 @@ const positionsOf = (board: Board): Record<string, MovePoint> =>
 
 const cardOfPort = (port: string) => port.slice(0, port.lastIndexOf(":"))
 
+// The boundary for cards from the reader and the agent: a card's span must hold its quote in this book.
+const sourceOf = (text: BookText, span: NewCard["span"], quote: string): Locator => {
+  if (span == null) {
+    const found = text.locate(quote)
+    if (!found) throw new Error("A card must quote the text verbatim, three words or more. That quote is not in the text.")
+    return found
+  }
+  const { blockId, start, end } = span
+  if (!text.block(blockId) || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || text.quoteOf(span) !== quote)
+    throw new Error(`That span does not hold the quote "${quote}". Pass the quote alone and the board finds it in the text.`)
+  return text.locatorAt(blockId, start, end)
+}
+
 const linked = (board: Board, id: string, direction: "out" | "in") => {
   const edges = Object.values(board.edges).filter((e) => (direction === "out" ? e.from === id : e.to === id))
   const other = (e: (typeof edges)[number]) => (direction === "out" ? e.to : e.from)
@@ -66,6 +80,7 @@ export const argumentBoard = definePrimitive({
     onEdgeMenu: "callback",
     onCardFocus: "callback",
     describe: "value",
+    text: "value",
   },
   controlled: ["value"],
   live: ["moving", "connecting"],
@@ -162,9 +177,10 @@ export const argumentBoard = definePrimitive({
     return {
       addCard: (card: NewCard) => {
         const before = board()
-        const span = card.span ?? (typeof card.quote === "string" ? locateQuote(card.quote) : null)
-        if (!span) throw new Error("A card must quote the text verbatim, three words or more. That quote is not in the passages.")
-        run({ type: "addCard", card: { ...card, span } }, { reason: "add-card" })
+        const { text } = context.options()
+        const quote = typeof card.quote === "string" ? card.quote.trim() : ""
+        const span = quote ? sourceOf(text, card.span, quote) : null
+        run({ type: "addCard", card: span ? { ...card, quote: text.quoteOf(span), span } : card }, { reason: "add-card" })
         return board().order.find((id) => !before.cards[id]) ?? null
       },
       moveCard: (id: string, x: number, y: number) => run({ type: "moveCards", positions: { [id]: { x, y } } }, { reason: "imperative" }),
@@ -184,13 +200,14 @@ export const argumentBoard = definePrimitive({
       removeEdge: (id: string) => run({ type: "removeEdge", id }, { reason: "remove-edge" }),
       group: (ids: string[], label: string) => run({ type: "group", ids, label }, { reason: "group" }),
       ungroup: (id: string) => run({ type: "ungroup", id }, { reason: "ungroup" }),
-      markTension: (tension: Omit<Tension, "edgeId" | "passageId"> & Partial<Pick<Tension, "edgeId" | "passageId">>) => {
+      markTension: (tension: Omit<Tension, "edgeId" | "blockId"> & Partial<Pick<Tension, "edgeId" | "blockId">>) => {
         const current = board()
         const edgeId = tension.edgeId ?? Object.values(current.edges).find((e) => e.from === tension.cardId && e.to === tension.targetId)?.id
-        const passageId = tension.passageId ?? current.cards[tension.cardId]?.span?.passageId
+        const blockId = tension.blockId ?? current.cards[tension.cardId]?.span?.blockId
         if (!edgeId) throw new Error(`No arrow from ${tension.cardId} to ${tension.targetId}. Connect them first.`)
-        if (!passageId) throw new Error(`Card ${tension.cardId} has no source passage.`)
-        return run({ type: "markTension", tension: { ...tension, edgeId, passageId } }, { reason: "tension" })
+        if (!blockId) throw new Error(`Card ${tension.cardId} has no source passage.`)
+        if (!context.options().text.block(blockId)) throw new Error(`No passage "${blockId}".`)
+        return run({ type: "markTension", tension: { ...tension, edgeId, blockId } }, { reason: "tension" })
       },
       clearTension: () => run({ type: "clearTension" }, { reason: "clear-tension" }),
       restore: (snapshot: Board, reason: "undo" | "redo" | "clear") => {

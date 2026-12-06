@@ -14,9 +14,10 @@ import { scrollBehavior, useMediaQuery } from "./motion"
 import { TAG_LABELS } from "./board/labels"
 import { freeSpot } from "./board/geometry"
 import { useHistory } from "./board/useHistory"
+import { republic } from "./books/republic"
 import { apply } from "./domain/apply"
+import { indexBook } from "./domain/book"
 import { CARD_WIDTH, emptyBoard, RELATIONS, TAGS, type Board as BoardValue, type Relation, type Tag } from "./domain/model"
-import { quoteOf, spanOf } from "./domain/text"
 import { parseBoard } from "./domain/validate"
 import { DataToggle } from "./dev/DataToggle"
 import { datasetFromUrl, fixture } from "./dev/fixtures"
@@ -24,12 +25,13 @@ import { Reader, type Pending } from "./reader/Reader"
 import { cueFor, play, setMuted } from "./sound/sound"
 
 const STORAGE = "marginalia:board:v1"
-const thesis = spanOf("p020", "justice is nothing else than the interest of the stronger")
-const premise = spanOf("p028", "the different forms of government make laws democratical, aristocratical, tyrannical, with a view to their several interests")
+const text = indexBook(republic)
+const thesis = text.locate("justice is nothing else than the interest of the stronger")!
+const premise = text.locate("the different forms of government make laws democratical, aristocratical, tyrannical, with a view to their several interests")!
 
 const starter = [
-  { type: "addCard" as const, card: { quote: quoteOf(thesis), span: thesis, x: 520, y: 140 } },
-  { type: "addCard" as const, card: { quote: quoteOf(premise), span: premise, x: 120, y: 380, tag: "assumption" as const } },
+  { type: "addCard" as const, card: { quote: text.quoteOf(thesis), span: thesis, x: 520, y: 140 } },
+  { type: "addCard" as const, card: { quote: text.quoteOf(premise), span: premise, x: 120, y: 380, tag: "assumption" as const } },
   { type: "connect" as const, from: "c2", to: "c1", relation: "supports" as const },
 ].reduce(apply, emptyBoard)
 
@@ -52,10 +54,10 @@ function store(key: string, value: string) {
 const dataset = datasetFromUrl()
 
 function loadBoard(): BoardValue {
-  if (dataset !== "demo") return fixture(dataset)
+  if (dataset !== "demo") return fixture(dataset, text)
   try {
     const saved = stored(STORAGE)
-    return (saved && parseBoard(JSON.parse(saved))) || starter
+    return (saved && parseBoard(JSON.parse(saved), text)) || starter
   } catch {
     return starter
   }
@@ -242,6 +244,7 @@ export function App() {
         <ResizablePanel defaultSize={42} minSize={24} className="pane pane-reader">
           <Reader
             board={board}
+            text={text}
             activeCard={activeCard}
             onMakeCard={makeCard}
             onDropCard={dropCard}
@@ -259,6 +262,7 @@ export function App() {
             className="board"
             apiRef={api}
             board={board}
+            text={text}
             defaultValue={initial}
             onValueChange={onValueChange}
             relation={relation}

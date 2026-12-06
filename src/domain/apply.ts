@@ -12,9 +12,7 @@ import {
   type GroupId,
   type Relation,
   type Tag,
-  type Span,
 } from "./model"
-import { passages, quoteOf } from "./text"
 
 type Handlers = { [K in Command["type"]]: (board: Board, command: Extract<Command, { type: K }>) => Board }
 
@@ -80,15 +78,6 @@ const dropEmptyGroups = (board: Board): Board => {
   return { ...board, cards, groups }
 }
 
-const sourced = (span: Span | null | undefined, quote: string): Span | null => {
-  if (span == null) return null
-  const known = passages.some((p) => p.id === span.passageId)
-  const { start, end } = span
-  if (!known || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || quoteOf(span) !== quote)
-    throw new Error(`That span does not hold the quote "${quote}". Pass the quote alone and the board finds it in the text.`)
-  return { passageId: span.passageId, start, end }
-}
-
 const handlers: Handlers = {
   addCard(board, { card: input }) {
     if (typeof input?.quote !== "string" || !input.quote.trim()) throw new Error("A card needs a quote.")
@@ -97,7 +86,7 @@ const handlers: Handlers = {
     const next: Card = {
       id: id as CardId,
       quote,
-      span: sourced(input.span, quote),
+      span: input.span ?? null,
       x: finite(input.x, "x"),
       y: finite(input.y, "y"),
       tag: tag(input.tag ?? "claim"),
@@ -200,10 +189,9 @@ const handlers: Handlers = {
     const joining = edge(board, tension.edgeId)
     if (joining.from !== tension.cardId || joining.to !== tension.targetId)
       throw new Error(`Arrow ${joining.id} runs from ${joining.from} to ${joining.to}, not from ${tension.cardId} to ${tension.targetId}.`)
-    if (!passages.some((p) => p.id === tension.passageId)) throw new Error(`No passage "${tension.passageId}".`)
     if (typeof tension.question !== "string" || !tension.question.trim()) throw new Error("A tension needs a question.")
-    const { cardId, targetId, edgeId, passageId } = tension
-    return { ...board, tension: { cardId, targetId, edgeId, passageId, question: tension.question.trim() } }
+    const { cardId, targetId, edgeId, blockId } = tension
+    return { ...board, tension: { cardId, targetId, edgeId, blockId, question: tension.question.trim() } }
   },
 
   clearTension(board) {

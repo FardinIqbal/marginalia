@@ -2,8 +2,12 @@ import { render } from "@testing-library/react"
 import { useRef } from "react"
 import { Board, type BoardApi } from "../board/Board"
 import { useHistory } from "../board/useHistory"
+import { republic } from "../books/republic"
 import { apply } from "../domain/apply"
+import { indexBook } from "../domain/book"
 import { emptyBoard, type Board as BoardValue, type Command } from "../domain/model"
+
+export const text = indexBook(republic)
 
 export const boardOf = (...commands: Command[]): BoardValue => commands.reduce(apply, emptyBoard)
 
@@ -15,7 +19,7 @@ export function renderBoard(initial: BoardValue) {
     const api = useRef<BoardApi>(null)
     const history = useHistory(initial, api)
     Object.assign(handle, history, { api: () => api.current })
-    return <Board aria-label="Argument board" apiRef={api} board={history.board} defaultValue={initial} onValueChange={history.onValueChange} />
+    return <Board aria-label="Argument board" apiRef={api} board={history.board} text={text} defaultValue={initial} onValueChange={history.onValueChange} />
   }
   const view = render(<Harness />)
   return { ...view, handle }
