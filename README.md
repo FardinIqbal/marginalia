@@ -10,17 +10,17 @@ Built with React, TypeScript and ui-sdk.
 ## Run it
 
 ```bash
-pnpm install
-pnpm dev
+bun install
+bun run dev
 ```
 
-| Command          | What it does                     |
-| ---------------- | -------------------------------- |
-| `pnpm dev`       | Starts the app on Vite           |
-| `pnpm test`      | Runs the Vitest suite            |
-| `pnpm typecheck` | Runs `tsc -b`                    |
-| `pnpm lint`      | Runs oxlint                      |
-| `pnpm build`     | Typechecks and builds to `dist/` |
+| Command             | What it does                     |
+| ------------------- | -------------------------------- |
+| `bun run dev`       | Starts the app on Vite           |
+| `bun run test`      | Runs the Vitest suite            |
+| `bun run typecheck` | Runs `tsc -b`                    |
+| `bun run lint`      | Runs oxlint                      |
+| `bun run build`     | Typechecks and builds to `dist/` |
 
 ## Using it
 
