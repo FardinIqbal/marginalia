@@ -24,7 +24,7 @@ export function readBoard(agent: Agent, ref: string): Board {
 export function weakestClaim(board: Board): Card | null {
   const cards = board.order.map((id) => board.cards[id])
   const claims = cards.filter((c) => c.tag === "claim")
-  const pool = claims.length ? claims : cards.filter((c) => c.tag !== "refuted")
+  const pool = claims.length ? claims : cards.filter((c) => c.tag !== "refuted" && !(c.author === "socrates" && c.tag === "counterexample"))
   if (!pool.length) return null
   const edges = Object.values(board.edges)
   const score = (card: Card) => {

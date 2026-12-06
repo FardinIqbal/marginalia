@@ -24,7 +24,7 @@ describe("board primitive", () => {
       handle.asAgentRun(() =>
         agent.act({
           steps: [
-            { ref: "Argument board", action: "addCard", args: [{ id: "s1", quote: "no physician considers his own good", x: 400, y: 320, tag: "counterexample" }] },
+            { ref: "Argument board", action: "addCard", args: [{ id: "s1", quote: "considers his own good in what he prescribes", x: 400, y: 320, tag: "counterexample" }] },
             { ref: "Argument board", action: "connect", args: ["s1", "c1", "contradicts", "socrates"] },
           ],
         }),
@@ -58,6 +58,41 @@ describe("board primitive", () => {
     expect(second.getAttribute("aria-pressed")).toBe("false")
   })
 
+  test("a press on a folder tab that never drags leaves the next card move to that card alone", () => {
+    const filed = boardOf(
+      { type: "addCard", card: { quote: "justice is nothing else than the interest of the stronger", x: 40, y: 80 } },
+      { type: "addCard", card: { quote: "the rulers of states are liable to err", x: 400, y: 80 } },
+      { type: "addCard", card: { quote: "considers his own good in what he prescribes", x: 400, y: 400 } },
+      { type: "group", ids: ["c1", "c2"], label: "Thesis" },
+    )
+    const { container, handle } = renderBoard(filed)
+    const tab = container.querySelector(".folder-tab")!
+    fireEvent.pointerDown(tab, { button: 0, pointerId: 1, clientX: 50, clientY: 50 })
+    fireEvent.pointerUp(window, { button: 0, pointerId: 1, clientX: 50, clientY: 50 })
+
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Claim c3/ }), { key: "ArrowRight", altKey: true })
+    expect(handle.board.cards.c3.x).toBeGreaterThan(filed.cards.c3.x)
+    expect(handle.board.cards.c1).toEqual(filed.cards.c1)
+  })
+
+  test("Delete on a card hands focus to the next card", () => {
+    renderBoard(seeded)
+    const [first] = screen.getAllByRole("button", { name: /^Claim c\d/ })
+    first.focus()
+    fireEvent.keyDown(first, { key: "Delete" })
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Claim c2/ }))
+  })
+
+  test("a card's name says its folder and when Socrates wrote it", () => {
+    renderBoard(boardOf(
+      { type: "addCard", card: { quote: "justice is nothing else than the interest of the stronger", x: 40, y: 80 } },
+      { type: "addCard", card: { quote: "the rulers of states are liable to err", x: 400, y: 80, author: "socrates" } },
+      { type: "group", ids: ["c1", "c2"], label: "Thesis" },
+    ))
+    expect(screen.getByRole("button", { name: /^Claim c2: .*, by Socrates, in Thesis \(/ })).toBeTruthy()
+    expect(screen.getByRole("button", { name: /^Claim c1: .*, in Thesis \(/ }).getAttribute("aria-label")).not.toMatch(/Socrates/)
+  })
+
   test("an invalid agent step fails with the reducer's message", async () => {
     renderBoard(seeded)
     const result = await act(() => agent.act({ steps: [{ ref: "Argument board", action: "tagCard", args: ["c1", "maybe"] }] }))
@@ -65,10 +100,10 @@ describe("board primitive", () => {
     expect(result.error?.message).toMatch(/Tags: claim, assumption, counterexample, refuted/)
   })
 
-  test("a Socratic card must quote the text verbatim", async () => {
+  test.each(["socrates", undefined])("a card by %s must quote the text verbatim", async (author) => {
     renderBoard(seeded)
     const result = await act(() =>
-      agent.act({ steps: [{ ref: "Argument board", action: "addCard", args: [{ quote: "might makes right", x: 0, y: 0, author: "socrates" }] }] }),
+      agent.act({ steps: [{ ref: "Argument board", action: "addCard", args: [{ quote: "might makes right", x: 0, y: 0, author }] }] }),
     )
     expect(result.ok).toBe(false)
     expect(result.error?.message).toMatch(/verbatim/)

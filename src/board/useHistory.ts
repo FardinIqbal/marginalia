@@ -2,8 +2,7 @@ import { createUndoStack } from "@ui-sdk/core"
 import { useCallback, useReducer, useRef, useState, type RefObject } from "react"
 import type { Board } from "../domain/model"
 import type { BoardApi } from "./Board"
-
-type Details = { reason: string; source?: string }
+import type { BoardChangeDetails as Details } from "./primitive"
 
 export function useHistory(initial: Board, api: RefObject<BoardApi | null>) {
   const [board, setBoard] = useState(initial)

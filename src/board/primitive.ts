@@ -1,3 +1,4 @@
+import type { ChangeDetails } from "@ui-sdk/core"
 import {
   createChange,
   createConnect,
@@ -17,7 +18,7 @@ import { CARD_HEIGHT, CARD_WIDTH, emptyBoard, nextTag, type Board, type Command,
 import { locateQuote } from "../domain/text"
 import { curve, edgeEnds, folderBox, inPort, midpoint, outPort, placed, SURFACE_HEIGHT, SURFACE_WIDTH } from "./geometry"
 
-export type BoardChangeDetails = { reason: string }
+export type BoardChangeDetails = ChangeDetails
 
 export type BoardOptions = {
   value?: Board
@@ -162,13 +163,21 @@ export const argumentBoard = definePrimitive({
       addCard: (card: NewCard) => {
         const before = board()
         const span = card.span ?? (typeof card.quote === "string" ? locateQuote(card.quote) : null)
-        if (card.author === "socrates" && !span) throw new Error("A Socratic card must quote the text verbatim. That quote is not in the passages.")
+        if (!span) throw new Error("A card must quote the text verbatim, three words or more. That quote is not in the passages.")
         run({ type: "addCard", card: { ...card, span } }, { reason: "add-card" })
         return board().order.find((id) => !before.cards[id]) ?? null
       },
       moveCard: (id: string, x: number, y: number) => run({ type: "moveCards", positions: { [id]: { x, y } } }, { reason: "imperative" }),
       tagCard: (id: string, tag: Tag) => run({ type: "tagCard", id, tag }, { reason: "tag" }),
       removeCard: (id: string) => run({ type: "removeCard", id }, { reason: "remove-card" }),
+      discard: (id: string) => {
+        const { order } = board()
+        const at = (order as string[]).indexOf(id)
+        const next = order[at + 1] ?? order[at - 1]
+        const ok = run({ type: "removeCard", id }, { reason: "remove-card" })
+        if (ok && next) roving.focus(next)
+        return ok
+      },
       connect: (from: string, to: string, relation: Relation, author: "reader" | "socrates" = "reader", id?: string) =>
         run({ type: "connect", from, to, relation, author, id }, { reason: "connect" }),
       relabelEdge: (id: string, relation: Relation) => run({ type: "relabelEdge", id, relation }, { reason: "relabel" }),
@@ -265,8 +274,8 @@ export const argumentBoard = definePrimitive({
             T: () => api.cycleTag(key),
             c: () => api.startConnect(key),
             C: () => api.startConnect(key),
-            Delete: () => api.removeCard(key),
-            Backspace: () => api.removeCard(key),
+            Delete: () => api.discard(key),
+            Backspace: () => api.discard(key),
             "]": () => api.follow(key, "out"),
             "[": () => api.follow(key, "in"),
           }
@@ -383,6 +392,13 @@ export const argumentBoard = definePrimitive({
           if (!first) return
           store.set({ folderDrag: key })
           api.mover.pointerdown(event as PointerEvent, first, el!)
+          const disarm = () => {
+            store.set({ folderDrag: null })
+            window.removeEventListener("pointerup", disarm)
+            window.removeEventListener("pointercancel", disarm)
+          }
+          window.addEventListener("pointerup", disarm)
+          window.addEventListener("pointercancel", disarm)
         },
       },
     }),

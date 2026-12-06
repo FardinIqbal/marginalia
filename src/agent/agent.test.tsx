@@ -58,6 +58,15 @@ describe("scripted Socrates", () => {
     )
     expect(weakestClaim(board)?.id).toBe("c2")
   })
+
+  test("weakestClaim never turns Socrates on his own counterexample", () => {
+    const board = boardOf(
+      { type: "addCard", card: { quote: "a", x: 0, y: 0, tag: "assumption" } },
+      { type: "addCard", card: { quote: "b", x: 0, y: 0, tag: "counterexample", author: "socrates" } },
+      { type: "connect", from: "c1", to: "c2", relation: "contradicts" },
+    )
+    expect(weakestClaim(board)?.id).toBe("c1")
+  })
 })
 
 const usage = {

@@ -2,7 +2,7 @@ import { createParts, usePart, usePrimitive, type PartProps } from "@ui-sdk/reac
 import { useImperativeHandle, type Ref } from "react"
 import type { Board as BoardValue } from "../domain/model"
 import { SURFACE_HEIGHT, SURFACE_WIDTH } from "./geometry"
-import { cardName, sourceLine, TAG_LABELS } from "./labels"
+import { cardLabel, cardName, sourceLine, TAG_LABELS } from "./labels"
 import { argumentBoard, type BoardOptions } from "./primitive"
 
 const parts = createParts(argumentBoard, {
@@ -64,7 +64,7 @@ export function Board({ board, apiRef, defaultValue, onValueChange, relation, on
         {board.order.map((id) => {
           const card = board.cards[id]
           return (
-            <parts.Card key={id} value={id} className="card" data-card={id} aria-label={`${cardName(board, id)} (${sourceLine(card)})`}>
+            <parts.Card key={id} value={id} className="card" data-card={id} aria-label={cardLabel(board, id)}>
               <span className="card-tab" data-tag={card.tag}>
                 {TAG_LABELS[card.tag]}
               </span>

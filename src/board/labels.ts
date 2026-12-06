@@ -9,6 +9,14 @@ export function sourceLine(card: Card) {
   return `${p.speaker === "Narrator" ? "Narration" : p.speaker}, ${p.stephanus}`
 }
 
+export function cardLabel(board: Board, id: string) {
+  const card = board.cards[id]
+  if (!card) return id
+  const by = card.author === "socrates" ? ", by Socrates" : ""
+  const folder = card.groupId && board.groups[card.groupId] ? `, in ${board.groups[card.groupId].label}` : ""
+  return `${cardName(board, id)}${by}${folder} (${sourceLine(card)})`
+}
+
 export function cardName(board: Board, id: string) {
   const card = board.cards[id]
   if (!card) return id

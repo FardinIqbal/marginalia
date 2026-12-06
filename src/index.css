@@ -514,6 +514,11 @@ mark[data-tension] {
   position: relative;
 }
 
+.pane-board[aria-busy="true"] .board-scroll {
+  pointer-events: none;
+  cursor: progress;
+}
+
 .board-scroll {
   height: 100%;
   overflow: auto;
@@ -998,4 +1003,13 @@ mark[data-tension] {
     animation: none !important;
     transition: none !important;
   }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -16,6 +16,7 @@ import { useHistory } from "./board/useHistory"
 import { apply } from "./domain/apply"
 import { CARD_WIDTH, emptyBoard, RELATIONS, TAGS, type Board as BoardValue, type Relation, type Tag } from "./domain/model"
 import { quoteOf, spanOf } from "./domain/text"
+import { parseBoard } from "./domain/validate"
 import { Reader, type Pending } from "./reader/Reader"
 import { cueFor, play, setMuted } from "./sound/sound"
 
@@ -29,10 +30,26 @@ const starter = [
   { type: "connect" as const, from: "c2", to: "c1", relation: "supports" as const },
 ].reduce(apply, emptyBoard)
 
+function stored(key: string) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function store(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Private mode or a full quota: the desk still works, it just isn't saved.
+  }
+}
+
 function loadBoard(): BoardValue {
   try {
-    const saved = localStorage.getItem(STORAGE)
-    return saved ? (JSON.parse(saved) as BoardValue) : starter
+    const saved = stored(STORAGE)
+    return (saved && parseBoard(JSON.parse(saved))) || starter
   } catch {
     return starter
   }
@@ -45,7 +62,7 @@ export function App() {
   const history = useHistory(initial, api)
   const board = history.board
   const [relation, setRelation] = useState<Relation>("supports")
-  const [muted, setMutedState] = useState(() => localStorage.getItem("marginalia:muted") === "1")
+  const [muted, setMutedState] = useState(() => stored("marginalia:muted") === "1")
   const [activeCard, setActiveCard] = useState<string | null>(null)
   const [runner, setRunner] = useState<SocraticRunner | null>(null)
   const [thinking, setThinking] = useState(false)
@@ -55,27 +72,38 @@ export function App() {
   const undoHint = useShortcutHint("mod+z")
   const redoHint = useShortcutHint("mod+shift+z")
 
-  useEffect(() => void pickRunner(agent).then(setRunner), [])
-  useEffect(() => localStorage.setItem(STORAGE, JSON.stringify(board)), [board])
+  useEffect(() => {
+    pickRunner(agent)
+      .then(setRunner)
+      .catch((error: unknown) => setNotice(`Socrates could not start: ${error instanceof Error ? error.message : String(error)}`))
+  }, [])
+  useEffect(() => store(STORAGE, JSON.stringify(board)), [board])
   useEffect(() => {
     setMuted(muted)
-    localStorage.setItem("marginalia:muted", muted ? "1" : "0")
+    store("marginalia:muted", muted ? "1" : "0")
   }, [muted])
 
   const onValueChange: typeof history.onValueChange = (next, details) => {
+    if (details.source !== "agent" && busy()) return details.cancel()
     history.onValueChange(next, details)
     const cue = cueFor(details.reason)
     if (cue) play(cue)
   }
 
-  const undo = () => history.undo()
-  const redo = () => history.redo()
+  const running = useRef(false)
+  const busy = () => {
+    if (running.current) setNotice("Socrates is at the desk. Wait for his question.")
+    return running.current
+  }
+  const undo = () => void (busy() || history.undo())
+  const redo = () => void (busy() || history.redo())
   useShortcut("mod+z", undo, { description: "Undo" })
   useShortcut("mod+shift+z", redo, { description: "Redo" })
 
   const boardScroll = () => document.querySelector<HTMLElement>(".board-scroll")
 
   const makeCard = (pending: Pending) => {
+    if (busy()) return
     const scroll = boardScroll()
     const near = { x: (scroll?.scrollLeft ?? 0) + 80, y: (scroll?.scrollTop ?? 0) + 120 }
     const spot = freeSpot(board, near)
@@ -84,6 +112,7 @@ export function App() {
   }
 
   const dropCard = (pending: Pending, clientX: number, clientY: number) => {
+    if (busy()) return false
     const rect = boardScroll()?.getBoundingClientRect()
     if (!rect || clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return false
     const at = api.current!.toSurface(clientX, clientY)
@@ -108,8 +137,9 @@ export function App() {
   }
 
   const challenge = async () => {
-    if (!runner || thinking) return
+    if (!runner || running.current) return
     play("stamp")
+    running.current = true
     setThinking(true)
     setNotice(null)
     try {
@@ -121,6 +151,7 @@ export function App() {
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error))
     } finally {
+      running.current = false
       setThinking(false)
     }
   }
@@ -136,7 +167,7 @@ export function App() {
           <span className="nameplate-sub">A Socratic card catalog</span>
         </div>
 
-        <Toolbar aria-label="Desk keys" className="keys">
+        <Toolbar aria-label="Desk keys" className="keys" disabled={thinking}>
           <ToolbarButton className="key" onClick={undo} disabled={!history.canUndo} aria-keyshortcuts={undoHint.ariaKeyshortcuts} onPointerDown={() => play("click")}>
             Undo <kbd aria-hidden="true">{undoHint.text}</kbd>
           </ToolbarButton>
@@ -207,7 +238,7 @@ export function App() {
           />
         </ResizablePanel>
         <ResizableHandle aria-label="Resize the reader and the board" className="splitter" />
-        <ResizablePanel minSize={30} className="pane pane-board">
+        <ResizablePanel minSize={30} className="pane pane-board" aria-busy={thinking || undefined}>
           <Board
             aria-label="Argument board"
             className="board"
@@ -239,8 +270,12 @@ export function App() {
             </aside>
           )}
 
+          {/* A live region must be on the page before its text changes, or screen readers skip it. */}
+          <p className="sr-only" role="status">
+            {notice ?? (tension ? `Socrates asks: ${tension.question}` : "")}
+          </p>
           {notice && (
-            <p className="notice" role="status">
+            <p className="notice" aria-hidden="true">
               {notice}
             </p>
           )}
@@ -278,7 +313,7 @@ export function App() {
           if (action === "select") api.current?.select(id, true)
           if (action === "group") groupSelected()
           if (action === "ungroup") ungroupFocused(id)
-          if (action === "delete") api.current?.removeCard(id)
+          if (action === "delete") setTimeout(() => api.current?.discard(id))
         }}
       >
         <MenuContent<{ id: string }> className="drawer-menu" align="start">
@@ -300,7 +335,7 @@ export function App() {
                 <MenuItem value="connect" className="drawer-item">Draw an arrow from here</MenuItem>
                 <MenuItem value="select" className="drawer-item">Add to selection</MenuItem>
                 <MenuItem value="group" className="drawer-item">File selection in a folder</MenuItem>
-                {card.groupId && <MenuItem value="ungroup" className="drawer-item">Take out of folder</MenuItem>}
+                {card.groupId && <MenuItem value="ungroup" className="drawer-item">Empty the folder</MenuItem>}
                 <MenuSeparator className="drawer-rule" />
                 <MenuItem value="delete" className="drawer-item">Remove card</MenuItem>
               </>
