@@ -80,9 +80,37 @@ describe("apply", () => {
     expect(board.order).toEqual(["c1"])
     expect(board.edges).toEqual({})
     expect(board.tension).toBeNull()
-    expect(board.groups.g4).toBeDefined()
-    board = apply(board, { type: "removeCard", id: "c1" })
     expect(board.groups).toEqual({})
+    expect(board.cards.c1.groupId).toBeNull()
+  })
+
+  test("prototype names are not cards, and ids must be plain", () => {
+    const board = twoCards()
+    expect(() => apply(board, { type: "tagCard", id: "toString", tag: "refuted" })).toThrow(/No card "toString"/)
+    expect(() => apply(board, { type: "connect", from: "hasOwnProperty", to: "c1", relation: "supports" })).toThrow(/No card/)
+    expect(() => apply(board, { type: "addCard", card: { id: "__proto__", quote: "x", x: 0, y: 0 } })).toThrow(/must be a letter/)
+    expect(() => apply(board, { type: "unknown" } as never)).toThrow(/Unknown command/)
+  })
+
+  test("a span must hold its quote, and a tension must name the arrow between its cards", () => {
+    const phrase = "justice is nothing else than the interest of the stronger"
+    const span = locateQuote(phrase)!
+    expect(() => apply(emptyBoard, { type: "addCard", card: { quote: "might makes right", span, x: 0, y: 0 } })).toThrow(/does not hold/)
+    expect(() => apply(emptyBoard, { type: "addCard", card: { quote: phrase, span: { ...span, passageId: "p999" as never }, x: 0, y: 0 } })).toThrow(/does not hold/)
+
+    let board = apply(twoCards(), { type: "addCard", card: { quote: "third", x: 0, y: 300 } })
+    board = apply(board, { type: "connect", from: "c2", to: "c1", relation: "supports" })
+    const edgeId = Object.keys(board.edges)[0]
+    const tension = { cardId: "c3", targetId: "c1", edgeId, passageId: passages[0].id, question: "Why?" } as never
+    expect(() => apply(board, { type: "markTension", tension })).toThrow(/not from c3 to c1/)
+    const unknownPassage = { cardId: "c2", targetId: "c1", edgeId, passageId: "p999", question: "Why?" } as never
+    expect(() => apply(board, { type: "markTension", tension: unknownPassage })).toThrow(/No passage/)
+  })
+
+  test("a change that changes nothing returns the same board", () => {
+    const board = twoCards()
+    expect(apply(board, { type: "tagCard", id: "c1", tag: board.cards.c1.tag })).toBe(board)
+    expect(apply(board, { type: "moveCards", positions: { c1: { x: board.cards.c1.x, y: board.cards.c1.y } } })).toBe(board)
   })
 
   test("filing cards gathers them into a grid that starts at the first card picked", () => {

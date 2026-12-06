@@ -12,7 +12,9 @@ import {
   type GroupId,
   type Relation,
   type Tag,
+  type Span,
 } from "./model"
+import { passages, quoteOf } from "./text"
 
 type Handlers = { [K in Command["type"]]: (board: Board, command: Extract<Command, { type: K }>) => Board }
 
@@ -20,14 +22,19 @@ const FILED_GAP = 28
 
 const list = (ids: readonly string[]) => (ids.length ? ids.join(", ") : "none")
 
+const own = <T>(record: Record<string, T>, key: unknown): T | undefined =>
+  typeof key === "string" && Object.hasOwn(record, key) ? record[key] : undefined
+
+const SAFE_ID = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/
+
 const card = (board: Board, id: string): Card => {
-  const found = board.cards[id]
+  const found = own(board.cards, id)
   if (!found) throw new Error(`No card "${id}". Cards: ${list(board.order)}.`)
   return found
 }
 
 const edge = (board: Board, id: string): Edge => {
-  const found = board.edges[id]
+  const found = own(board.edges, id)
   if (!found) throw new Error(`No arrow "${id}". Arrows: ${list(Object.keys(board.edges))}.`)
   return found
 }
@@ -50,11 +57,12 @@ const finite = (value: unknown, name: string): number => {
 
 const freshId = (board: Board, prefix: string, wanted: string | undefined, taken: Record<string, unknown>) => {
   if (wanted !== undefined) {
-    if (taken[wanted]) throw new Error(`The id "${wanted}" is already used.`)
+    if (typeof wanted !== "string" || !SAFE_ID.test(wanted)) throw new Error(`The id "${String(wanted)}" must be a letter followed by letters, digits, - or _.`)
+    if (Object.hasOwn(taken, wanted)) throw new Error(`The id "${wanted}" is already used.`)
     return { id: wanted, seq: board.seq }
   }
   let seq = board.seq
-  while (taken[`${prefix}${seq}`]) seq += 1
+  while (Object.hasOwn(taken, `${prefix}${seq}`)) seq += 1
   return { id: `${prefix}${seq}`, seq: seq + 1 }
 }
 
@@ -64,23 +72,36 @@ const withoutKey = <T>(record: Record<string, T>, key: string) => {
 }
 
 const dropEmptyGroups = (board: Board): Board => {
-  const used = new Set(Object.values(board.cards).map((c) => c.groupId))
-  const groups = Object.fromEntries(Object.entries(board.groups).filter(([id]) => used.has(id as GroupId)))
-  return { ...board, groups }
+  const sizes = new Map<string, number>()
+  for (const c of Object.values(board.cards)) if (c.groupId) sizes.set(c.groupId, (sizes.get(c.groupId) ?? 0) + 1)
+  const kept = (id: string | null) => id !== null && (sizes.get(id) ?? 0) >= 2
+  const cards = Object.fromEntries(Object.entries(board.cards).map(([key, c]) => [key, c.groupId && !kept(c.groupId) ? { ...c, groupId: null } : c]))
+  const groups = Object.fromEntries(Object.entries(board.groups).filter(([id]) => kept(id)))
+  return { ...board, cards, groups }
+}
+
+const sourced = (span: Span | null | undefined, quote: string): Span | null => {
+  if (span == null) return null
+  const known = passages.some((p) => p.id === span.passageId)
+  const { start, end } = span
+  if (!known || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || quoteOf(span) !== quote)
+    throw new Error(`That span does not hold the quote "${quote}". Pass the quote alone and the board finds it in the text.`)
+  return { passageId: span.passageId, start, end }
 }
 
 const handlers: Handlers = {
   addCard(board, { card: input }) {
     if (typeof input?.quote !== "string" || !input.quote.trim()) throw new Error("A card needs a quote.")
     const { id, seq } = freshId(board, "c", input.id, board.cards)
+    const quote = input.quote.trim()
     const next: Card = {
       id: id as CardId,
-      quote: input.quote.trim(),
-      span: input.span ?? null,
+      quote,
+      span: sourced(input.span, quote),
       x: finite(input.x, "x"),
       y: finite(input.y, "y"),
       tag: tag(input.tag ?? "claim"),
-      author: input.author ?? "reader",
+      author: input.author === "socrates" ? "socrates" : "reader",
       groupId: null,
     }
     return { ...board, seq, cards: { ...board.cards, [id]: next }, order: [...board.order, next.id] }
@@ -94,12 +115,14 @@ const handlers: Handlers = {
       const y = finite(point.y, "y")
       if (current.x !== x || current.y !== y) cards[id] = { ...current, x, y }
     }
-    return { ...board, cards }
+    return Object.keys(cards).some((id) => cards[id] !== board.cards[id]) ? { ...board, cards } : board
   },
 
   tagCard(board, command) {
     const current = card(board, command.id)
-    return { ...board, cards: { ...board.cards, [current.id]: { ...current, tag: tag(command.tag) } } }
+    const next = tag(command.tag)
+    if (current.tag === next) return board
+    return { ...board, cards: { ...board.cards, [current.id]: { ...current, tag: next } } }
   },
 
   removeCard(board, { id }) {
@@ -132,7 +155,9 @@ const handlers: Handlers = {
 
   relabelEdge(board, command) {
     const current = edge(board, command.id)
-    return { ...board, edges: { ...board.edges, [current.id]: { ...current, relation: relation(command.relation) } } }
+    const next = relation(command.relation)
+    if (current.relation === next) return board
+    return { ...board, edges: { ...board.edges, [current.id]: { ...current, relation: next } } }
   },
 
   removeEdge(board, { id }) {
@@ -161,20 +186,24 @@ const handlers: Handlers = {
   },
 
   ungroup(board, { id }) {
-    if (!board.groups[id])
+    if (!own(board.groups, id))
       throw new Error(`No folder "${id}". Folders: ${list(Object.keys(board.groups))}.`)
     const cards = Object.fromEntries(
       Object.entries(board.cards).map(([key, c]) => [key, c.groupId === id ? { ...c, groupId: null } : c]),
     )
-    return { ...board, cards, groups: withoutKey(board.groups, id) }
+    return { ...board, cards, groups: withoutKey(board.groups, id as string) }
   },
 
   markTension(board, { tension }) {
     card(board, tension.cardId)
     card(board, tension.targetId)
-    edge(board, tension.edgeId)
+    const joining = edge(board, tension.edgeId)
+    if (joining.from !== tension.cardId || joining.to !== tension.targetId)
+      throw new Error(`Arrow ${joining.id} runs from ${joining.from} to ${joining.to}, not from ${tension.cardId} to ${tension.targetId}.`)
+    if (!passages.some((p) => p.id === tension.passageId)) throw new Error(`No passage "${tension.passageId}".`)
     if (typeof tension.question !== "string" || !tension.question.trim()) throw new Error("A tension needs a question.")
-    return { ...board, tension: { ...tension, question: tension.question.trim() } }
+    const { cardId, targetId, edgeId, passageId } = tension
+    return { ...board, tension: { cardId, targetId, edgeId, passageId, question: tension.question.trim() } }
   },
 
   clearTension(board) {
@@ -187,7 +216,7 @@ const handlers: Handlers = {
 }
 
 export function apply(board: Board, command: Command): Board {
-  const handler = handlers[command.type] as ((board: Board, command: Command) => Board) | undefined
-  if (!handler) throw new Error(`Unknown command "${command.type}".`)
+  const handler = own(handlers, command?.type) as ((board: Board, command: Command) => Board) | undefined
+  if (!handler) throw new Error(`Unknown command "${String(command?.type)}".`)
   return handler(board, command)
 }

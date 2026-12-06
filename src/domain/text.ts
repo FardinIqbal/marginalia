@@ -31,7 +31,7 @@ export function spanOf(passageId: string, phrase: string): Span {
 
 export function locateQuote(quote: string): Span | null {
   const wanted = quote.trim().replace(/^[“"‘']+|[”"’']+$/g, "")
-  if (wanted.length < 3) return null
+  if (wanted.split(/\s+/).length < 3) return null
   const p = passages.find((candidate) => candidate.text.includes(wanted))
   return p ? spanOf(p.id, wanted) : null
 }
