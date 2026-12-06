@@ -7,6 +7,10 @@ beforeEach(() => localStorage.clear())
 
 const board = () => JSON.parse(localStorage.getItem("marginalia:board:v1") ?? "null")
 
+// Challenge stays disabled until a runner loads; on a busy machine that takes longer than waitFor's 1s default.
+const socratesReady = () =>
+  waitFor(() => expect((screen.getByRole("button", { name: "Challenge my board" }) as HTMLButtonElement).disabled).toBe(false), { timeout: 5000 })
+
 test("an agent can find and use every control on the desk", async () => {
   render(<App />)
 
@@ -27,6 +31,7 @@ test("an agent can find and use every control on the desk", async () => {
   expect(screen.getByRole("radio", { name: "contradicts" }).getAttribute("aria-checked")).toBe("true")
   expect(localStorage.getItem("marginalia:muted")).toBe("1")
 
+  await socratesReady()
   const challenge = await agent.act({ steps: [{ ref: "Challenge my board", action: "press" }] })
   expect(challenge.ok, challenge.error?.message).toBe(true)
   await screen.findByRole("complementary", { name: "Socrates asks" })
@@ -42,7 +47,7 @@ test("an agent can find and use every control on the desk", async () => {
 
 test("Socrates' note folds out of the way and opens again", async () => {
   render(<App />)
-  await waitFor(() => expect((screen.getByRole("button", { name: "Challenge my board" }) as HTMLButtonElement).disabled).toBe(false))
+  await socratesReady()
   const challenge = await agent.act({ steps: [{ ref: "Challenge my board", action: "press" }] })
   expect(challenge.ok, challenge.error?.message).toBe(true)
   const slip = await screen.findByRole("complementary", { name: "Socrates asks" })

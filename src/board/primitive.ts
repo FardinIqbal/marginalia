@@ -16,7 +16,7 @@ import {
 import { apply } from "../domain/apply"
 import { CARD_HEIGHT, CARD_WIDTH, emptyBoard, nextTag, type Board, type Command, type NewCard, type Relation, type Tag, type Tension } from "../domain/model"
 import { locateQuote } from "../domain/text"
-import { curve, edgeEnds, folderBox, link, linkToPoint, midpoint, placed, SURFACE_HEIGHT, SURFACE_WIDTH } from "./geometry"
+import { curve, edgeEnds, edgeLabelSpot, folderBox, link, linkToPoint, placed, SURFACE_HEIGHT, SURFACE_WIDTH } from "./geometry"
 
 export type BoardChangeDetails = ChangeDetails
 
@@ -352,9 +352,8 @@ export const argumentBoard = definePrimitive({
         }
       },
       live: live((state, { key }) => {
-        const ends = edgeEnds(state.value, state.moving, key)
-        const mid = ends ? midpoint(...ends) : { x: 0, y: 0 }
-        return { style: css({ "--mx": `${mid.x}px`, "--my": `${mid.y}px` }) }
+        const spot = edgeLabelSpot(state.value, state.moving, key) ?? { x: 0, y: 0 }
+        return { style: css({ "--mx": `${spot.x}px`, "--my": `${spot.y}px` }) }
       }),
       on: { keydown: (event, { el, api }) => void api.edgeRoving.keydown(event as KeyboardEvent, el!) },
       bind: (el, part) => part.api.edgeRoving.bind(el, part),

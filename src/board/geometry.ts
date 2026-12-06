@@ -47,9 +47,57 @@ export function curve(a: End, b: End): string {
   return `M ${a.x} ${a.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${b.x} ${b.y}`
 }
 
-export function midpoint(a: End, b: End): Point {
+function pointAt(a: End, b: End, t: number): Point {
   const [c1, c2] = controls(a, b)
-  return { x: (a.x + 3 * c1.x + 3 * c2.x + b.x) / 8, y: (a.y + 3 * c1.y + 3 * c2.y + b.y) / 8 }
+  const u = 1 - t
+  const mix = (p: number, q: number, r: number, w: number) => u * u * u * p + 3 * u * u * t * q + 3 * u * t * t * r + t * t * t * w
+  return { x: mix(a.x, c1.x, c2.x, b.x), y: mix(a.y, c1.y, c2.y, b.y) }
+}
+
+export function midpoint(a: End, b: End): Point {
+  return pointAt(a, b, 0.5)
+}
+
+// The widest label, "contradicts", measures 98 x 19 in the browser.
+export const LABEL_WIDTH = 100
+export const LABEL_HEIGHT = 20
+const LABEL_CLEARANCE = 4
+const ALONG = [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75, 0.2, 0.8]
+const STEP = 12
+const RINGS = 24
+const AROUND = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const
+
+/**
+ * Where an arrow's label goes: the point on the arrow nearest its middle where the label covers no card.
+ * When every point on the arrow is under a card, as in a gap narrower than the label, it takes the
+ * clear spot nearest the middle instead.
+ */
+export function labelSpot(cards: Point[], a: End, b: End): Point {
+  const mid = midpoint(a, b)
+  const halfW = LABEL_WIDTH / 2 + LABEL_CLEARANCE
+  const halfH = LABEL_HEIGHT / 2 + LABEL_CLEARANCE
+  const reach = Math.abs(b.x - a.x) + Math.abs(b.y - a.y) + STEP * RINGS + CARD_WIDTH
+  const near = cards.filter((c) => Math.abs(c.x + CARD_WIDTH / 2 - mid.x) < reach && Math.abs(c.y + CARD_HEIGHT / 2 - mid.y) < reach)
+  const clear = (p: Point) =>
+    near.every((c) => p.x + halfW <= c.x || p.x - halfW >= c.x + CARD_WIDTH || p.y + halfH <= c.y || p.y - halfH >= c.y + CARD_HEIGHT)
+
+  for (const t of ALONG) {
+    const p = pointAt(a, b, t)
+    if (clear(p)) return p
+  }
+  for (let ring = 1; ring <= RINGS; ring += 1) {
+    for (const [dx, dy] of AROUND) {
+      const p = { x: mid.x + dx * ring * STEP, y: mid.y + dy * ring * STEP }
+      if (clear(p)) return p
+    }
+  }
+  return mid
+}
+
+export function edgeLabelSpot(board: Board, moving: MoveDraft | null, edgeId: string): Point | null {
+  const ends = edgeEnds(board, moving, edgeId)
+  if (!ends) return null
+  return labelSpot(board.order.map((id) => placed(board, moving, id)), ...ends)
 }
 
 export function edgeEnds(board: Board, moving: MoveDraft | null, edgeId: string): [End, End] | null {
