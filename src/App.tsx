@@ -10,6 +10,7 @@ import { agent } from "./agent/bridge"
 import { pickRunner } from "./agent/pick"
 import type { SocraticRunner } from "./agent/runner"
 import { Board, type BoardApi } from "./board/Board"
+import { scrollBehavior } from "./motion"
 import { TAG_LABELS } from "./board/labels"
 import { freeSpot } from "./board/geometry"
 import { useHistory } from "./board/useHistory"
@@ -146,7 +147,7 @@ export function App() {
       const report = await history.asAgentRun(() => runner.challenge())
       setActiveCard(report.cardId)
       requestAnimationFrame(() =>
-        document.querySelector(`[data-card="${report.cardId}"]`)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }),
+        document.querySelector(`[data-card="${report.cardId}"]`)?.scrollIntoView({ block: "nearest", inline: "center", behavior: scrollBehavior() }),
       )
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error))

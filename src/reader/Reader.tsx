@@ -5,6 +5,7 @@ import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import type { Board, Span } from "../domain/model"
 import { passage, passages } from "../domain/text"
+import { scrollBehavior } from "../motion"
 
 export type Pending = { span: Span; quote: string; range: Range }
 
@@ -91,16 +92,13 @@ export function Reader({ board, activeCard, onMakeCard, onDropCard, onMarkPress,
     if (!activeCard) return
     const mark = container.current?.querySelector<HTMLElement>(`mark[data-cards~="${activeCard}"]`)
     if (!mark) return
-    mark.scrollIntoView({ block: "center", behavior: "smooth" })
-    mark.dataset.flash = ""
-    const timer = setTimeout(() => delete mark.dataset.flash, 1200)
-    return () => clearTimeout(timer)
+    mark.scrollIntoView({ block: "nearest" })
   }, [activeCard])
 
   useEffect(() => {
     if (!tension) return
     const el = container.current?.querySelector<HTMLElement>(`[data-passage="${tension.passageId}"]`)
-    el?.scrollIntoView({ block: "center", behavior: "smooth" })
+    el?.scrollIntoView({ block: "center", behavior: scrollBehavior() })
   }, [tension])
 
   const startDrag = (event: ReactPointerEvent<HTMLSpanElement>) => {
