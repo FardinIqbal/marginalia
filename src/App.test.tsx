@@ -24,7 +24,7 @@ test("an agent can find and use every control on the desk", async () => {
   const result = await agent.act({
     steps: [
       { ref: "Arrow ink", action: "setValue", args: ["contradicts"] },
-      { ref: "Sound", action: "setChecked", args: [false] },
+      { ref: "Sound", action: "setPressed", args: [false] },
     ],
   })
   expect(result.ok, result.error?.message).toBe(true)

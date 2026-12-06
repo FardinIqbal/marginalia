@@ -1,15 +1,19 @@
 import { Button } from "@ui-sdk/react/button"
 import { createMenuController, Menu, MenuContent, MenuGroupLabel, MenuItem, MenuItemIndicator, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "@ui-sdk/react/menu"
-import { Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/react/resizable"
+import { createResizableController, Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/react/resizable"
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control"
-import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts"
-import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
+import { useShortcut } from "@ui-sdk/react/shortcuts"
+import { Toggle } from "@ui-sdk/react/toggle"
 import { Toolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/react/toolbar"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Eraser, FolderPlus, PanelRight, Redo2, Undo2, Volume2, VolumeX } from "lucide-react"
 import { agent } from "./agent/bridge"
 import { pickRunner } from "./agent/pick"
 import type { SocraticRunner } from "./agent/runner"
 import { Board, type BoardApi } from "./board/Board"
+import { Contents } from "./chrome/Contents"
+import { Hint } from "./chrome/Hint"
+import "./chrome/chrome.css"
 import { scrollBehavior, useMediaQuery } from "./motion"
 import { TAG_LABELS } from "./board/labels"
 import { freeSpot } from "./board/geometry"
@@ -22,6 +26,8 @@ import { parseBoard } from "./domain/validate"
 import { DataToggle } from "./dev/DataToggle"
 import { datasetFromUrl, fixture } from "./dev/fixtures"
 import { Reader, type Pending } from "./reader/Reader"
+import { SettingsPanel } from "./reader/SettingsPanel"
+import { applyTheme, readingStyle, useReadingSettings } from "./reader/settings"
 import { cueFor, play, setMuted } from "./sound/sound"
 
 const STORAGE = "marginalia:board:v1"
@@ -64,6 +70,8 @@ function loadBoard(): BoardValue {
 }
 
 const initial = loadBoard()
+const POSITION = `marginalia:position:${republic.id}`
+const DESK = "marginalia:desk"
 
 export function App() {
   const api = useRef<BoardApi>(null)
@@ -80,8 +88,14 @@ export function App() {
   const narrow = useMediaQuery("(max-width: 820px)")
   const [cardMenu] = useState(() => createMenuController<{ id: string }>())
   const [edgeMenu] = useState(() => createMenuController<{ id: string }>())
-  const undoHint = useShortcutHint("mod+z")
-  const redoHint = useShortcutHint("mod+shift+z")
+  const [desk] = useState(createResizableController)
+  // A board with cards opens on the desk; an empty one opens on the book.
+  const [deskOpen, setDeskOpen] = useState(() => (stored(DESK) ?? (initial.order.length ? "open" : "closed")) === "open")
+  const startAt = useState(() => stored(POSITION))[0]
+  const savePosition = useCallback((blockId: string) => store(POSITION, blockId), [])
+  const [reading, setReading] = useReadingSettings()
+  const [goTo, setGoTo] = useState<{ section: number } | null>(null)
+  useEffect(() => applyTheme(reading.theme), [reading.theme])
 
   useEffect(() => {
     pickRunner(agent)
@@ -91,6 +105,19 @@ export function App() {
   useEffect(() => {
     if (dataset === "demo") store(STORAGE, JSON.stringify(board))
   }, [board])
+  useLayoutEffect(() => {
+    if (!deskOpen) desk.collapse("desk")
+    // Only the first layout follows the saved state; after that the panel itself is the truth.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => store(DESK, deskOpen ? "open" : "closed"), [deskOpen])
+  const toggleDesk = () => (deskOpen ? desk.collapse("desk") : desk.expand("desk"))
+  const openDesk = () => {
+    if (!desk.isCollapsed("desk")) return true
+    desk.expand("desk")
+    return false
+  }
+
   useEffect(() => {
     setMuted(muted)
     store("marginalia:muted", muted ? "1" : "0")
@@ -175,88 +202,117 @@ export function App() {
 
   return (
     <div className="desk">
-      <header className="rail">
-        <div className="nameplate">
-          <span className="nameplate-title">Marginalia</span>
-          <span className="nameplate-sub">A Socratic card catalog</span>
-        </div>
-
-        <Toolbar aria-label="Desk keys" className="keys" disabled={thinking}>
-          <ToolbarButton className="key" onClick={undo} disabled={!history.canUndo} aria-keyshortcuts={undoHint.ariaKeyshortcuts} onPointerDown={() => play("click")}>
-            Undo <kbd aria-hidden="true">{undoHint.text}</kbd>
-          </ToolbarButton>
-          <ToolbarButton className="key" onClick={redo} disabled={!history.canRedo} aria-keyshortcuts={redoHint.ariaKeyshortcuts} onPointerDown={() => play("click")}>
-            Redo <kbd aria-hidden="true">{redoHint.text}</kbd>
-          </ToolbarButton>
-          <ToolbarSeparator className="key-gap" />
-          <ToolbarButton className="key" onClick={groupSelected} onPointerDown={() => play("click")}>
-            File in folder
-          </ToolbarButton>
-          <ToolbarButton
-            className="key"
-            data-agent-confirm="Clears every card, arrow and folder from the desk"
-            onPointerDown={() => play("click")}
-            onClick={() => {
-              api.current?.restore(emptyBoard, "clear")
-              setNotice(null)
-            }}
-          >
-            Clear desk
-          </ToolbarButton>
+      <header className="bar">
+        <Toolbar aria-label="Book tools" className="pill">
+          <Contents sections={text.book.sections} current={text.sectionOf(stored(POSITION) ?? "")?.id} onPick={(section) => setGoTo({ section })} />
+          <Hint label={deskOpen ? "Close desk" : "Open desk"}>
+            <ToolbarButton className="pill-btn" aria-label="Desk" aria-expanded={deskOpen} aria-controls="desk" onClick={toggleDesk}>
+              <PanelRight aria-hidden="true" />
+            </ToolbarButton>
+          </Hint>
         </Toolbar>
 
-        <div className="ink-well">
-          <span className="ink-label" id="ink-label">
-            Arrow ink
-          </span>
-          <SegmentedControl aria-labelledby="ink-label" value={relation} onValueChange={(value) => { setRelation(value as Relation); play("click") }} className="ink-switch">
-            <SegmentedControlIndicator className="ink-indicator" />
-            {RELATIONS.map((kind) => (
-              <SegmentedControlItem key={kind} value={kind} className="ink-option" data-relation={kind}>
-                {kind}
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
-        </div>
+        <p className="bar-title">{text.book.title}</p>
 
-        <div className="socrates-bay">
-          {/* The run is not returned: an agent's press would wait on it while the run's own agent.act waits behind that press. */}
-          <Button className="key key-challenge" onClick={() => void challenge()} onPointerDown={() => play("click")} disabled={!runner || thinking} aria-busy={thinking || undefined}>
-            <span className="key-swap">
-              <span data-visible={!thinking || undefined} aria-hidden={thinking || undefined}>Challenge my board</span>
-              <span data-visible={thinking || undefined} aria-hidden={!thinking || undefined}>Socrates is reading…</span>
-            </span>
-          </Button>
-          <span className="runner-plate" title={runner?.name === "live" ? "Claude Opus 5.5 through the AI SDK" : "Deterministic counter-quotes, no API key"}>
-            {runner?.name === "live" ? "Live Socrates" : "Scripted Socrates"}
-          </span>
+        <div className="pill">
+          <SettingsPanel settings={reading} onChange={setReading} />
+          <Hint label={muted ? "Sound off" : "Sound on"}>
+            <Toggle className="pill-btn" aria-label="Sound" pressed={!muted} onPressedChange={(on) => setMutedState(!on)}>
+              {muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+            </Toggle>
+          </Hint>
         </div>
-
-        <label className="lever">
-          <span className="lever-label">Sound</span>
-          <Switch checked={!muted} onCheckedChange={(on) => setMutedState(!on)} className="lever-switch">
-            <SwitchThumb className="lever-thumb" />
-          </Switch>
-        </label>
       </header>
 
-      <Resizable className="workbench" orientation={narrow ? "vertical" : "horizontal"}>
-        <ResizablePanel defaultSize={42} minSize={24} className="pane pane-reader">
+      <Resizable
+        className="workbench"
+        orientation={narrow ? "vertical" : "horizontal"}
+        controller={desk}
+        onLayoutChange={() => setDeskOpen(!desk.isCollapsed("desk"))}
+        data-desk={deskOpen ? "open" : "closed"}
+      >
+        <ResizablePanel defaultSize={50} minSize={28} className="pane pane-reader">
           <Reader
             board={board}
             text={text}
             activeCard={activeCard}
+            layout={reading.layout}
+            style={readingStyle(reading)}
+            relayoutKey={JSON.stringify(reading)}
+            goTo={goTo}
+            startAt={startAt}
+            onPosition={savePosition}
             onMakeCard={makeCard}
             onDropCard={dropCard}
             onMarkPress={(id) => {
               setActiveCard(id)
-              api.current?.focusCard(id)
+              if (openDesk()) api.current?.focusCard(id)
+              else requestAnimationFrame(() => requestAnimationFrame(() => api.current?.focusCard(id)))
             }}
             onClick={() => setNotice(null)}
           />
         </ResizablePanel>
         <ResizableHandle aria-label="Resize the reader and the board" className="splitter" />
-        <ResizablePanel minSize={30} className="pane pane-board" aria-busy={thinking || undefined}>
+        <ResizablePanel id="desk" defaultSize={50} minSize={30} collapsible className="pane pane-board" aria-busy={thinking || undefined}>
+          <div className="desk-bar">
+            <Toolbar aria-label="Desk keys" className="pill" disabled={thinking}>
+              <Hint label="Undo" shortcut="mod+z">
+                <ToolbarButton className="pill-btn" aria-label="Undo" onClick={undo} disabled={!history.canUndo} onPointerDown={() => play("click")}>
+                  <Undo2 aria-hidden="true" />
+                </ToolbarButton>
+              </Hint>
+              <Hint label="Redo" shortcut="mod+shift+z">
+                <ToolbarButton className="pill-btn" aria-label="Redo" onClick={redo} disabled={!history.canRedo} onPointerDown={() => play("click")}>
+                  <Redo2 aria-hidden="true" />
+                </ToolbarButton>
+              </Hint>
+              <ToolbarSeparator className="pill-rule" />
+              <Hint label="File the selection in a folder">
+                <ToolbarButton className="pill-btn" aria-label="File in folder" onClick={groupSelected} onPointerDown={() => play("click")}>
+                  <FolderPlus aria-hidden="true" />
+                </ToolbarButton>
+              </Hint>
+              <Hint label="Clear the desk">
+                <ToolbarButton
+                  className="pill-btn"
+                  aria-label="Clear desk"
+                  data-agent-confirm="Clears every card, arrow and folder from the desk"
+                  onPointerDown={() => play("click")}
+                  onClick={() => {
+                    api.current?.restore(emptyBoard, "clear")
+                    setNotice(null)
+                  }}
+                >
+                  <Eraser aria-hidden="true" />
+                </ToolbarButton>
+              </Hint>
+            </Toolbar>
+
+            <div className="pill pill-ink">
+              <span className="sr-only" id="ink-label">
+                Arrow ink
+              </span>
+              <SegmentedControl aria-labelledby="ink-label" value={relation} onValueChange={(value) => { setRelation(value as Relation); play("click") }} className="ink-switch">
+                <SegmentedControlIndicator className="ink-indicator" />
+                {RELATIONS.map((kind) => (
+                  <SegmentedControlItem key={kind} value={kind} className="ink-option" data-relation={kind}>
+                    {kind}
+                  </SegmentedControlItem>
+                ))}
+              </SegmentedControl>
+            </div>
+
+            {/* The run is not returned: an agent's press would wait on it while the run's own agent.act waits behind that press. */}
+            <Hint label={runner?.name === "live" ? "Live Socrates: Claude Opus 5.5" : "Scripted Socrates: counter-quotes from the text"}>
+              <Button className="pill-cta" onClick={() => void challenge()} onPointerDown={() => play("click")} disabled={!runner || thinking} focusableWhenDisabled aria-busy={thinking || undefined}>
+                <span className="key-swap">
+                  <span data-visible={!thinking || undefined} aria-hidden={thinking || undefined}>Challenge my board</span>
+                  <span data-visible={thinking || undefined} aria-hidden={!thinking || undefined}>Socrates is reading…</span>
+                </span>
+              </Button>
+            </Hint>
+          </div>
+
           <Board
             aria-label="Argument board"
             className="board"

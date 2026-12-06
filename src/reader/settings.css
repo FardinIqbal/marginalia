@@ -1,0 +1,286 @@
+:root[data-theme="sepia"] {
+  --background: oklch(0.955 0.028 85);
+  --foreground: oklch(0.28 0.035 60);
+  --muted: oklch(0.915 0.032 82);
+  --muted-foreground: oklch(0.48 0.04 65);
+  --border: oklch(0.87 0.032 80);
+  --control: oklch(0.58 0.045 70);
+  --ink-2: oklch(0.38 0.04 60);
+  --surface: oklch(0.935 0.03 83);
+  --dot: oklch(0.82 0.035 80);
+  --shadow-sm: 0 1px 2px oklch(0.3 0.05 60 / 0.08), 0 1px 1px oklch(0.3 0.05 60 / 0.05);
+  --shadow-md: 0 4px 12px oklch(0.3 0.05 60 / 0.1), 0 1px 3px oklch(0.3 0.05 60 / 0.07);
+  --selection: oklch(0.85 0.05 80);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --background: oklch(0.17 0 0);
+  --foreground: oklch(0.92 0.005 85);
+  --muted: oklch(0.25 0 0);
+  --muted-foreground: oklch(0.7 0 0);
+  --border: oklch(0.3 0 0);
+  --control: oklch(0.55 0 0);
+  --ink-2: oklch(0.78 0 0);
+  --surface: oklch(0.135 0 0);
+  --dot: oklch(0.3 0 0);
+  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.4), 0 1px 1px oklch(0 0 0 / 0.3);
+  --shadow-md: 0 4px 12px oklch(0 0 0 / 0.5), 0 1px 3px oklch(0 0 0 / 0.4);
+  --selection: oklch(0.4 0 0);
+  color-scheme: dark;
+}
+
+/* index.css hard-codes these two colors for the light page, so the themes restate them. */
+:root:is([data-theme="sepia"], [data-theme="dark"]) :is([data-block-text], [data-block-text] *)::selection {
+  background: var(--selection);
+}
+
+:root[data-theme="dark"] .folder {
+  background: oklch(1 0 0 / 0.03);
+}
+
+.read-aa {
+  font: 500 1.0625rem/1 var(--sans);
+  letter-spacing: -0.02em;
+}
+
+.read-aa small {
+  font-size: 0.72em;
+}
+
+.read-panel {
+  display: grid;
+  gap: 16px;
+  width: min(320px, calc(100vw - 32px));
+  max-height: var(--available-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  color: var(--foreground);
+  font-family: var(--sans);
+  z-index: 30;
+  transform-origin: var(--transform-origin);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+.read-panel[data-starting-style],
+.read-panel[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.read-panel[data-ending-style] {
+  transition-duration: 150ms;
+}
+
+.read-title {
+  margin: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  font: 700 0.625rem/1.2 var(--sans);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.read-row {
+  display: grid;
+  gap: 8px;
+}
+
+.read-row-inline {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.read-label {
+  color: var(--muted-foreground);
+  font: 600 0.625rem/1.2 var(--sans);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.read-choice {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 2px;
+  border: 1px solid var(--control);
+}
+
+.read-choice[data-faces] {
+  grid-auto-columns: auto;
+}
+
+.read-indicator {
+  position: absolute;
+  z-index: -1;
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  background: var(--foreground);
+  transition-property: left, width;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out);
+}
+
+.read-indicator[data-activation-direction="none"] {
+  transition: none;
+}
+
+.read-indicator:not([data-visible]) {
+  display: none;
+}
+
+.read-option {
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--muted-foreground);
+  font: 600 0.6875rem/1 var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: color 200ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.read-choice[data-faces] .read-option {
+  padding: 0 10px;
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.read-option[data-checked] {
+  color: var(--background);
+}
+
+.read-option:active {
+  transform: scale(0.97);
+}
+
+.read-size-group {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.key.read-step {
+  height: 36px;
+  padding: 0;
+  font-family: var(--serif);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.key.read-step-down {
+  font-size: 0.75rem;
+}
+
+.key.read-step-up {
+  font-size: 1rem;
+}
+
+.read-size-value {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  color: var(--muted-foreground);
+  font: 500 0.75rem/1 var(--sans);
+}
+
+.read-size-input {
+  width: 3ch;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  font: 600 0.9375rem/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.read-switch {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--control);
+  border-radius: 0;
+  background: var(--background);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out);
+}
+
+.read-switch[data-checked] {
+  border-color: var(--foreground);
+  background: var(--foreground);
+}
+
+.read-switch:active {
+  transform: scale(0.94);
+}
+
+.read-thumb {
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 10px;
+  height: 10px;
+  background: var(--foreground);
+  transition: translate 160ms var(--ease-out), background-color 150ms ease;
+}
+
+.read-thumb[data-checked] {
+  translate: 16px 0;
+  background: var(--background);
+}
+
+:dir(rtl) .read-thumb[data-checked] {
+  translate: -16px 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .read-option:not([data-checked]):hover {
+    color: var(--foreground);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .read-panel {
+    transition-property: opacity;
+  }
+
+  .read-panel[data-starting-style],
+  .read-panel[data-ending-style] {
+    transform: none;
+  }
+
+  .read-indicator {
+    transition: none;
+  }
+
+  .read-option,
+  .read-switch {
+    transition-property: color, background-color, border-color;
+  }
+
+  .read-thumb {
+    transition: background-color 150ms ease;
+  }
+}
