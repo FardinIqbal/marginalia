@@ -10,7 +10,7 @@ import { agent } from "./agent/bridge"
 import { pickRunner } from "./agent/pick"
 import type { SocraticRunner } from "./agent/runner"
 import { Board, type BoardApi } from "./board/Board"
-import { scrollBehavior } from "./motion"
+import { scrollBehavior, useMediaQuery } from "./motion"
 import { TAG_LABELS } from "./board/labels"
 import { freeSpot } from "./board/geometry"
 import { useHistory } from "./board/useHistory"
@@ -73,6 +73,7 @@ export function App() {
   const [runner, setRunner] = useState<SocraticRunner | null>(null)
   const [thinking, setThinking] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const narrow = useMediaQuery("(max-width: 820px)")
   const [cardMenu] = useState(() => createMenuController<{ id: string }>())
   const [edgeMenu] = useState(() => createMenuController<{ id: string }>())
   const undoHint = useShortcutHint("mod+z")
@@ -234,7 +235,7 @@ export function App() {
         </label>
       </header>
 
-      <Resizable className="workbench">
+      <Resizable className="workbench" orientation={narrow ? "vertical" : "horizontal"}>
         <ResizablePanel defaultSize={42} minSize={24} className="pane pane-reader">
           <Reader
             board={board}
@@ -291,7 +292,7 @@ export function App() {
             </p>
           )}
 
-          <details className="legend" open>
+          <details className="legend" open={!narrow}>
             <summary className="legend-title">Keys on a card</summary>
             <dl>
               <dt>Arrows</dt>

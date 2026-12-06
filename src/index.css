@@ -40,6 +40,22 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+button,
+a,
+summary,
+[role="button"],
+[role="radio"],
+[role="menuitem"],
+[role="menuitemradio"] {
+  touch-action: manipulation;
+}
+
 html,
 body,
 #root {
@@ -70,6 +86,7 @@ body[data-dragging] {
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
   height: 100vh;
+  height: 100dvh;
   min-height: 560px;
 }
 
@@ -77,7 +94,7 @@ body[data-dragging] {
   display: flex;
   align-items: center;
   gap: 24px;
-  padding: 14px 24px;
+  padding: max(14px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 14px max(24px, env(safe-area-inset-left));
   background: var(--background);
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
@@ -140,8 +157,22 @@ body[data-dragging] {
   user-select: none;
 }
 
-.key:hover:not(:disabled):not([data-disabled]) {
-  background: var(--muted);
+@media (hover: hover) and (pointer: fine) {
+  .key:hover:not(:disabled):not([data-disabled]) {
+    background: var(--muted);
+  }
+
+  .key-challenge:hover:not(:disabled):not([data-disabled]) {
+    background: var(--ink-2);
+  }
+
+  .ink-option:hover {
+    color: var(--foreground);
+  }
+
+  .card:hover {
+    border-color: var(--control);
+  }
 }
 
 .key:active:not(:disabled),
@@ -173,10 +204,6 @@ body[data-dragging] {
   border-color: var(--foreground);
   background: var(--foreground);
   color: var(--background);
-}
-
-.key-challenge:hover:not(:disabled):not([data-disabled]) {
-  background: var(--ink-2);
 }
 
 .key-swap {
@@ -260,7 +287,6 @@ body[data-dragging] {
   cursor: pointer;
 }
 
-.ink-option:hover,
 .ink-option[data-checked] {
   color: var(--foreground);
 }
@@ -332,6 +358,28 @@ body[data-dragging] {
   width: 1px;
   background: var(--border);
   transition: background-color 150ms ease;
+}
+
+.splitter[data-orientation="vertical"] {
+  width: auto;
+  height: 9px;
+}
+
+.splitter[data-orientation="vertical"]::after {
+  top: 4px;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
+}
+
+.splitter[data-orientation="vertical"][data-hovering]::after,
+.splitter[data-orientation="vertical"][data-dragging]::after {
+  top: 3px;
+  left: 0;
+  width: auto;
+  height: 3px;
 }
 
 .splitter[data-hovering]::after,
@@ -490,6 +538,18 @@ mark[data-tension] {
   cursor: grab;
 }
 
+.ink-option,
+.lever,
+.drawer-item,
+.edge-label,
+.legend-title,
+.folder-tab,
+.grip {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .grip-dots {
   width: 10px;
   height: 14px;
@@ -602,10 +662,6 @@ mark[data-tension] {
   box-shadow: var(--shadow-sm);
   cursor: grab;
   user-select: none;
-}
-
-.card:hover {
-  border-color: var(--control);
 }
 
 .card[data-author="socrates"] {
@@ -848,9 +904,9 @@ mark[data-tension] {
 .notice {
   position: absolute;
   left: 50%;
-  bottom: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   translate: -50% 0;
-  max-width: min(520px, 80%);
+  max-width: min(520px, calc(100% - 24px));
   margin: 0;
   padding: 12px 16px;
   background: var(--foreground);
@@ -872,8 +928,8 @@ mark[data-tension] {
 .legend {
   position: absolute;
   left: 20px;
-  bottom: 20px;
-  width: 280px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: min(280px, calc(100% - 40px));
   padding: 14px 16px;
   background: var(--background);
   border: 1px solid var(--border);
@@ -1020,6 +1076,100 @@ mark[data-tension] {
   .ink-option {
     padding-inline: 6px;
     letter-spacing: 0.08em;
+  }
+}
+
+@media (max-width: 1100px) {
+  .reader {
+    padding: 32px 24px 80px 64px;
+  }
+
+  .stephanus {
+    left: -52px;
+    width: 40px;
+  }
+}
+
+@media (max-width: 820px) {
+  .rail {
+    gap: 8px 12px;
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: 10px;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  }
+
+  .nameplate-sub,
+  .key-gap {
+    display: none;
+  }
+
+  .keys {
+    flex-wrap: wrap;
+  }
+
+  .nameplate {
+    order: 0;
+  }
+
+  .lever {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .keys,
+  .ink-well,
+  .socrates-bay {
+    order: 2;
+  }
+
+  .keys {
+    width: 100%;
+  }
+
+  .key {
+    height: 32px;
+    padding-inline: 8px;
+  }
+
+  .key-challenge {
+    height: 36px;
+  }
+
+  .socrates-bay {
+    margin-left: 0;
+  }
+
+  .reader {
+    padding: 20px 16px 48px 52px;
+    font-size: 1rem;
+  }
+
+  .reader-head {
+    margin-bottom: 20px;
+  }
+
+  .stephanus {
+    left: -48px;
+    width: 30px;
+  }
+
+  .margin-slip {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-height: 70%;
+    transform-origin: bottom center;
+  }
+
+  .pane-board:has(.margin-slip) .board-scroll {
+    scroll-padding: 24px;
+  }
+
+  .legend {
+    left: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   }
 }
 
