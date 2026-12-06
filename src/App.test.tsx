@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, expect, test } from "vitest"
 import { App } from "./App"
 import { agent } from "./agent/bridge"
@@ -38,6 +38,26 @@ test("an agent can find and use every control on the desk", async () => {
   expect(undo.ok, undo.error?.message).toBe(true)
   expect(Object.keys(board().cards)).not.toContain("s1")
   expect(board().tension).toBeNull()
+})
+
+test("Socrates' note folds out of the way and opens again", async () => {
+  render(<App />)
+  await waitFor(() => expect((screen.getByRole("button", { name: "Challenge my board" }) as HTMLButtonElement).disabled).toBe(false))
+  const challenge = await agent.act({ steps: [{ ref: "Challenge my board", action: "press" }] })
+  expect(challenge.ok, challenge.error?.message).toBe(true)
+  const slip = await screen.findByRole("complementary", { name: "Socrates asks" })
+  const question = board().tension!.question
+  expect(within(slip).getByText(question)).toBeTruthy()
+
+  fireEvent.click(within(slip).getByRole("button", { name: "Fold" }))
+  const unfold = within(slip).getByRole("button", { name: "Unfold" })
+  expect(unfold.getAttribute("aria-expanded")).toBe("false")
+  expect(within(slip).getByText(question).closest("[hidden]")).not.toBeNull()
+  expect(board().tension?.question).toBe(question)
+
+  fireEvent.click(unfold)
+  expect(within(slip).getByRole("button", { name: "Fold" }).getAttribute("aria-expanded")).toBe("true")
+  expect(within(slip).getByText(question).closest("[hidden]")).toBeNull()
 })
 
 test("clearing the desk needs a person", async () => {

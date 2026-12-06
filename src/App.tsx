@@ -73,6 +73,8 @@ export function App() {
   const [runner, setRunner] = useState<SocraticRunner | null>(null)
   const [thinking, setThinking] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  // Holds the question that was folded, so a new question always arrives open.
+  const [foldedQuestion, setFoldedQuestion] = useState<string | null>(null)
   const narrow = useMediaQuery("(max-width: 820px)")
   const [cardMenu] = useState(() => createMenuController<{ id: string }>())
   const [edgeMenu] = useState(() => createMenuController<{ id: string }>())
@@ -167,6 +169,7 @@ export function App() {
 
   const tension = board.tension
   const target = tension ? board.cards[tension.targetId] : null
+  const folded = tension !== null && foldedQuestion === tension.question
 
   return (
     <div className="desk">
@@ -265,19 +268,31 @@ export function App() {
           />
 
           {tension && target && (
-            <aside className="margin-slip" aria-label="Socrates asks">
-              <p className="slip-from">Socrates, against card {target.id}</p>
-              <p className="slip-question">{tension.question}</p>
-              {target.tag === "refuted" && <p className="slip-from">Conceded. Card {target.id} is marked refuted.</p>}
-              <div className="slip-buttons">
-                {target.tag !== "refuted" && (
-                  <Button className="key key-small" onPointerDown={() => play("click")} onClick={() => api.current?.tagCard(target.id, "refuted")}>
-                    Concede: mark {target.id} refuted
-                  </Button>
-                )}
-                <Button className="key key-small" onPointerDown={() => play("click")} onClick={() => api.current?.clearTension()}>
-                  {target.tag === "refuted" ? "Close the note" : "Set aside"}
+            <aside className="margin-slip" aria-label="Socrates asks" data-folded={folded || undefined}>
+              <div className="slip-head">
+                <p className="slip-from">Socrates, against card {target.id}</p>
+                <Button
+                  className="slip-fold"
+                  aria-expanded={!folded}
+                  aria-controls="slip-body"
+                  onClick={() => setFoldedQuestion(folded ? null : tension.question)}
+                >
+                  {folded ? "Unfold" : "Fold"}
                 </Button>
+              </div>
+              <div id="slip-body" hidden={folded}>
+                <p className="slip-question">{tension.question}</p>
+                {target.tag === "refuted" && <p className="slip-from">Conceded. Card {target.id} is marked refuted.</p>}
+                <div className="slip-buttons">
+                  {target.tag !== "refuted" && (
+                    <Button className="key key-small" onPointerDown={() => play("click")} onClick={() => api.current?.tagCard(target.id, "refuted")}>
+                      Concede: mark {target.id} refuted
+                    </Button>
+                  )}
+                  <Button className="key key-small" onPointerDown={() => play("click")} onClick={() => api.current?.clearTension()}>
+                    {target.tag === "refuted" ? "Close the note" : "Set aside"}
+                  </Button>
+                </div>
               </div>
             </aside>
           )}
