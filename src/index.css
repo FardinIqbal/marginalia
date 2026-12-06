@@ -441,8 +441,10 @@ mark[data-tension] {
 
 .slip-quote {
   margin: 0 0 14px;
-  max-height: 6.2em;
   overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
   font: 400 0.9375rem/1.5 var(--serif);
 }
 
@@ -482,6 +484,10 @@ mark[data-tension] {
   height: 100%;
   overflow: auto;
   background: var(--surface);
+}
+
+.pane-board:has(.margin-slip) .board-scroll {
+  scroll-padding: 24px 368px 24px 24px;
 }
 
 .board-surface {
@@ -767,7 +773,10 @@ mark[data-tension] {
   position: absolute;
   top: 20px;
   right: 24px;
-  width: 320px;
+  width: min(320px, calc(100% - 48px));
+  max-height: calc(100% - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px;
   background: var(--background);
   border: 1px solid var(--border);
@@ -816,6 +825,7 @@ mark[data-tension] {
   background: var(--foreground);
   color: var(--background);
   font: 500 0.8125rem/1.4 var(--sans);
+  overflow-wrap: anywhere;
   box-shadow: var(--shadow-md);
   z-index: 6;
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
@@ -1005,4 +1015,31 @@ mark[data-tension] {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.dev-data-toggle {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  translate: -50% 0;
+  z-index: 1000;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #e5e5e5;
+  font: 500 12px/1 system-ui, sans-serif;
+}
+
+.dev-data-toggle a {
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: #404040;
+  text-decoration: none;
+}
+
+.dev-data-toggle a[aria-current="page"] {
+  background: #fff;
+  color: #000;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
 }

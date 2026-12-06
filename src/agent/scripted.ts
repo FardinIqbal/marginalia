@@ -83,7 +83,10 @@ export function createScriptedRunner(agent: Agent): SocraticRunner {
 
       const cardId = freeId(board, "s")
       const edgeId = freeId(board, "x")
-      const spot = freeSpot(board, { x: target.x + CARD_WIDTH + 80, y: target.y + CARD_HEIGHT / 2 })
+      const spot =
+        [0, 1, -1, 2, -2]
+          .map((k) => freeSpot(board, { x: target.x - CARD_WIDTH - 80, y: target.y + k * (CARD_HEIGHT + 40) }))
+          .find((p) => p.x + CARD_WIDTH <= target.x) ?? freeSpot(board, { x: target.x + CARD_WIDTH + 80, y: target.y + CARD_HEIGHT / 2 })
       const tension: Tension = {
         cardId: cardId as Tension["cardId"],
         targetId: target.id,

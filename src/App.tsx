@@ -18,6 +18,8 @@ import { apply } from "./domain/apply"
 import { CARD_WIDTH, emptyBoard, RELATIONS, TAGS, type Board as BoardValue, type Relation, type Tag } from "./domain/model"
 import { quoteOf, spanOf } from "./domain/text"
 import { parseBoard } from "./domain/validate"
+import { DataToggle } from "./dev/DataToggle"
+import { datasetFromUrl, fixture } from "./dev/fixtures"
 import { Reader, type Pending } from "./reader/Reader"
 import { cueFor, play, setMuted } from "./sound/sound"
 
@@ -47,7 +49,10 @@ function store(key: string, value: string) {
   }
 }
 
+const dataset = datasetFromUrl()
+
 function loadBoard(): BoardValue {
+  if (dataset !== "demo") return fixture(dataset)
   try {
     const saved = stored(STORAGE)
     return (saved && parseBoard(JSON.parse(saved))) || starter
@@ -78,7 +83,9 @@ export function App() {
       .then(setRunner)
       .catch((error: unknown) => setNotice(`Socrates could not start: ${error instanceof Error ? error.message : String(error)}`))
   }, [])
-  useEffect(() => store(STORAGE, JSON.stringify(board)), [board])
+  useEffect(() => {
+    if (dataset === "demo") store(STORAGE, JSON.stringify(board))
+  }, [board])
   useEffect(() => {
     setMuted(muted)
     store("marginalia:muted", muted ? "1" : "0")
@@ -147,7 +154,7 @@ export function App() {
       const report = await history.asAgentRun(() => runner.challenge())
       setActiveCard(report.cardId)
       requestAnimationFrame(() =>
-        document.querySelector(`[data-card="${report.cardId}"]`)?.scrollIntoView({ block: "nearest", inline: "center", behavior: scrollBehavior() }),
+        document.querySelector(`[data-card="${report.targetId}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: scrollBehavior() }),
       )
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error))
@@ -376,6 +383,7 @@ export function App() {
           }}
         </MenuContent>
       </Menu>
+      {import.meta.env.DEV && <DataToggle current={dataset} />}
     </div>
   )
 }
