@@ -291,6 +291,24 @@ body[data-dragging] {
   color: var(--foreground);
 }
 
+/* Press feedback for the small controls the .key rule does not cover. */
+.ink-option,
+.lever-switch,
+.edge-label {
+  transition-property: background-color, border-color, color, transform;
+  transition-duration: 150ms, 150ms, 150ms, 160ms;
+  transition-timing-function: ease, ease, ease, var(--ease-out);
+}
+
+.ink-option:active,
+.edge-label:active {
+  transform: scale(0.97);
+}
+
+.lever-switch:active {
+  transform: scale(0.94);
+}
+
 .lever {
   display: flex;
   align-items: center;
@@ -307,7 +325,6 @@ body[data-dragging] {
   border-radius: 0;
   background: var(--background);
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .lever-switch[data-checked] {
@@ -470,6 +487,7 @@ body[data-dragging] {
 }
 
 .passage-text {
+  text-wrap: pretty;
   display: inline;
   margin: 0;
 }
@@ -732,6 +750,7 @@ mark[data-tension] {
   left: 16px;
   color: var(--muted-foreground);
   font: 600 0.625rem/1 var(--sans);
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -744,6 +763,7 @@ mark[data-tension] {
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
+  text-wrap: pretty;
 }
 
 .card-meta {
@@ -879,6 +899,7 @@ mark[data-tension] {
 
 .slip-question {
   margin: 0 0 16px;
+  text-wrap: balance;
   font: 600 1.0625rem/1.4 var(--serif);
 }
 
@@ -900,6 +921,7 @@ mark[data-tension] {
   color: var(--background);
   font: 500 0.8125rem/1.4 var(--sans);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
   box-shadow: var(--shadow-md);
   z-index: 6;
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
@@ -1161,8 +1183,11 @@ mark[data-tension] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .key {
-    transition-property: background-color, color;
+  .key,
+  .ink-option,
+  .lever-switch,
+  .edge-label {
+    transition-property: background-color, border-color, color;
   }
 
   .lever-thumb {
