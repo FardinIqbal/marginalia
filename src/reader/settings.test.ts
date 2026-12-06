@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { afterEach, describe, expect, test, vi } from "vitest"
-import { applyTheme, DEFAULT_SETTINGS, parseSettings, readingStyle, STORAGE_KEY, useReadingSettings, type ReadingSettings } from "./settings"
+import { applyTheme, DEFAULT_SETTINGS, THEME_COLOR, parseSettings, readingStyle, STORAGE_KEY, useReadingSettings, type ReadingSettings } from "./settings"
 
 // Vitest empties CSS modules, ?raw included, so the stylesheets are read from disk.
 const sibling = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url).href), "utf8")
@@ -121,6 +121,15 @@ test("applyTheme puts the theme on the root element", () => {
   expect(document.documentElement.dataset.theme).toBe("light")
 })
 
+test("applyTheme paints the browser bar the theme's page color", () => {
+  const meta = document.head.appendChild(Object.assign(document.createElement("meta"), { name: "theme-color" }))
+  applyTheme("sepia")
+  expect(meta.content).toBe(THEME_COLOR.sepia)
+  applyTheme("dark")
+  expect(meta.content).toBe(THEME_COLOR.dark)
+  meta.remove()
+})
+
 type Tokens = Record<string, string>
 
 const tokensOf = (block: string): Tokens => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]))
@@ -148,6 +157,11 @@ function luminance(value: string) {
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 }
 
+function hexLuminance(hex: string) {
+  const linear = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+}
+
 const contrast = (one: string, two: string) => {
   const [hi, lo] = [luminance(one), luminance(two)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05)
@@ -170,6 +184,11 @@ const PAIRS = [
 describe("themes", () => {
   test("sepia and dark are defined", () => {
     expect(Object.keys(themes).sort()).toEqual(["dark", "sepia"])
+  })
+
+  test.each(["light", ...Object.keys(themes)] as const)("%s theme-color matches its background", (name) => {
+    const background = name === "light" ? light.background : themes[name].background
+    expect(Math.abs(hexLuminance(THEME_COLOR[name as keyof typeof THEME_COLOR]) - luminance(background))).toBeLessThan(0.01)
   })
 
   test.each(Object.keys(themes))("%s overrides every color token the light page defines", (name) => {

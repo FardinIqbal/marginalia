@@ -122,6 +122,9 @@ export function readingStyle(settings: ReadingSettings): Record<ReadVar, string>
   }
 }
 
+export const THEME_COLOR: Record<ReadingSettings["theme"], string> = { light: "#ffffff", sepia: "#f9efdb", dark: "#0f0f0f" }
+
 export function applyTheme(theme: ReadingSettings["theme"]) {
   document.documentElement.dataset.theme = theme
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme])
 }
