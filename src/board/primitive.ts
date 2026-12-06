@@ -16,7 +16,7 @@ import {
 import { apply } from "../domain/apply"
 import { CARD_HEIGHT, CARD_WIDTH, emptyBoard, nextTag, type Board, type Command, type NewCard, type Relation, type Tag, type Tension } from "../domain/model"
 import { locateQuote } from "../domain/text"
-import { curve, edgeEnds, folderBox, inPort, midpoint, outPort, placed, SURFACE_HEIGHT, SURFACE_WIDTH } from "./geometry"
+import { curve, edgeEnds, folderBox, link, linkToPoint, midpoint, placed, SURFACE_HEIGHT, SURFACE_WIDTH } from "./geometry"
 
 export type BoardChangeDetails = ChangeDetails
 
@@ -133,7 +133,7 @@ export const argumentBoard = definePrimitive({
     const wire = createConnect<BoardState>(context, {
       slot: "port",
       draft: "connecting",
-      canConnect: (from, to) => from.endsWith(":out") && to.endsWith(":in") && cardOfPort(from) !== cardOfPort(to),
+      canConnect: (from, to) => cardOfPort(from) !== cardOfPort(to),
       point: toSurface,
       radius: () => 44,
       connect: (from, to, details) =>
@@ -209,7 +209,7 @@ export const argumentBoard = definePrimitive({
       select,
       follow,
       focusCard: (id: string) => roving.focus(id),
-      startConnect: (id: string) => wire.start(`${id}:out`),
+      startConnect: (id: string) => wire.start(`${id}:right`),
       toSurface,
       mover,
       wire,
@@ -309,7 +309,7 @@ export const argumentBoard = definePrimitive({
       props: { value: "string" },
       attrs: (_state, { key }) => ({
         "aria-hidden": "true",
-        "data-side": key.endsWith(":out") ? "out" : "in",
+        "data-side": key.endsWith(":right") ? "right" : "left",
         style: css({ "touch-action": "none" }),
       }),
       live: live((state, { api, key }) => ({ "data-connect": api.wire.role(state, key) })),
@@ -364,9 +364,9 @@ export const argumentBoard = definePrimitive({
       live: live((state) => {
         const draft = state.connecting
         if (!draft) return { d: "", "data-active": undefined }
-        const start = outPort(placed(state.value, state.moving, cardOfPort(draft.from)))
-        const end = draft.to ? inPort(placed(state.value, state.moving, cardOfPort(draft.to))) : { x: draft.x, y: draft.y }
-        return { d: curve(start, end), "data-active": "" }
+        const from = placed(state.value, state.moving, cardOfPort(draft.from))
+        const ends = draft.to ? link(from, placed(state.value, state.moving, cardOfPort(draft.to))) : linkToPoint(from, draft.x, draft.y)
+        return { d: curve(...ends), "data-active": "" }
       }),
     }),
     folder: slot<Item>({

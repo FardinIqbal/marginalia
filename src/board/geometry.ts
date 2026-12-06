@@ -5,6 +5,7 @@ export const SURFACE_WIDTH = 2400
 export const SURFACE_HEIGHT = 1600
 export const FOLDER_PAD = 18
 export const FOLDER_TAB = 26
+export const TWIN_GAP = 16
 
 export function placed(board: Board, moving: MoveDraft | null, id: string): Point {
   const card = board.cards[id]
@@ -13,25 +14,52 @@ export function placed(board: Board, moving: MoveDraft | null, id: string): Poin
   return { x: card.x, y: card.y }
 }
 
-export const outPort = (p: Point): Point => ({ x: p.x + CARD_WIDTH, y: p.y + CARD_HEIGHT / 2 })
-export const inPort = (p: Point): Point => ({ x: p.x, y: p.y + CARD_HEIGHT / 2 })
-
-export function curve(a: Point, b: Point): string {
-  const reach = Math.max(60, Math.abs(b.x - a.x) / 2)
-  return `M ${a.x} ${a.y} C ${a.x + reach} ${a.y}, ${b.x - reach} ${b.y}, ${b.x} ${b.y}`
+export type Side = "left" | "right"
+export interface End extends Point {
+  side: Side
 }
 
-export function midpoint(a: Point, b: Point): Point {
+const end = (p: Point, side: Side): End => ({ x: side === "right" ? p.x + CARD_WIDTH : p.x, y: p.y + CARD_HEIGHT / 2, side })
+const flip = (side: Side): Side => (side === "right" ? "left" : "right")
+
+export function link(from: Point, to: Point): [End, End] {
+  if (to.x >= from.x + CARD_WIDTH) return [end(from, "right"), end(to, "left")]
+  if (to.x + CARD_WIDTH <= from.x) return [end(from, "left"), end(to, "right")]
+  return [end(from, "right"), end(to, "right")]
+}
+
+export function linkToPoint(from: Point, x: number, y: number): [End, End] {
+  const side: Side = x >= from.x + CARD_WIDTH / 2 ? "right" : "left"
+  return [end(from, side), { x, y, side: flip(side) }]
+}
+
+function controls(a: End, b: End): [Point, Point] {
   const reach = Math.max(60, Math.abs(b.x - a.x) / 2)
-  const c1 = { x: a.x + reach, y: a.y }
-  const c2 = { x: b.x - reach, y: b.y }
+  const out = (e: End) => (e.side === "right" ? reach : -reach)
+  return [
+    { x: a.x + out(a), y: a.y },
+    { x: b.x + out(b), y: b.y },
+  ]
+}
+
+export function curve(a: End, b: End): string {
+  const [c1, c2] = controls(a, b)
+  return `M ${a.x} ${a.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${b.x} ${b.y}`
+}
+
+export function midpoint(a: End, b: End): Point {
+  const [c1, c2] = controls(a, b)
   return { x: (a.x + 3 * c1.x + 3 * c2.x + b.x) / 8, y: (a.y + 3 * c1.y + 3 * c2.y + b.y) / 8 }
 }
 
-export function edgeEnds(board: Board, moving: MoveDraft | null, edgeId: string): [Point, Point] | null {
+export function edgeEnds(board: Board, moving: MoveDraft | null, edgeId: string): [End, End] | null {
   const edge = board.edges[edgeId]
   if (!edge || !board.cards[edge.from] || !board.cards[edge.to]) return null
-  return [outPort(placed(board, moving, edge.from)), inPort(placed(board, moving, edge.to))]
+  const ends = link(placed(board, moving, edge.from), placed(board, moving, edge.to))
+  const twin = Object.values(board.edges).find((e) => e.from === edge.to && e.to === edge.from)
+  if (!twin) return ends
+  const shift = edge.id < twin.id ? -TWIN_GAP : TWIN_GAP
+  return [{ ...ends[0], y: ends[0].y + shift }, { ...ends[1], y: ends[1].y + shift }]
 }
 
 export function folderBox(board: Board, moving: MoveDraft | null, groupId: string) {

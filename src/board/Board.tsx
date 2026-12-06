@@ -74,8 +74,8 @@ export function Board({ board, apiRef, defaultValue, onValueChange, relation, on
                 {sourceLine(card)}
                 {card.author === "socrates" ? " · Socrates" : ""}
               </span>
-              <parts.Port value={`${id}:in`} className="port port-in" />
-              <parts.Port value={`${id}:out`} className="port port-out" />
+              <parts.Port value={`${id}:left`} className="port port-left" />
+              <parts.Port value={`${id}:right`} className="port port-right" />
             </parts.Card>
           )
         })}

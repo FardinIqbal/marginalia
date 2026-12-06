@@ -1,7 +1,6 @@
 import { act } from "@testing-library/react"
 import { MockLanguageModelV4 } from "ai/test"
 import { describe, expect, test } from "vitest"
-import { CARD_WIDTH } from "../domain/model"
 import { boardOf, renderBoard } from "../test/harness"
 import { agent } from "./bridge"
 import { createLiveRunner } from "./live"
@@ -40,24 +39,6 @@ describe("scripted Socrates", () => {
     expect(handle.board.cards[report.targetId].quote).toBe("justice is nothing else than the interest of the stronger")
     act(() => void handle.undo())
     expect(handle.board.order).toHaveLength(0)
-  })
-
-  test("places its card left of the target, so the arrow runs forward into it", async () => {
-    const { handle } = renderBoard(boardOf({ type: "addCard", card: { quote: "justice is nothing else than the interest of the stronger", x: 900, y: 300 } }))
-    const report = await act(() => handle.asAgentRun(() => createScriptedRunner(agent).challenge()))
-    expect(handle.board.cards[report.cardId].x + CARD_WIDTH).toBeLessThanOrEqual(handle.board.cards[report.targetId].x)
-  })
-
-  test("still places its card on the left on the starter desk, where a premise sits below-left", async () => {
-    const { handle } = renderBoard(
-      boardOf(
-        { type: "addCard", card: { quote: "justice is nothing else than the interest of the stronger", x: 520, y: 140 } },
-        { type: "addCard", card: { quote: "the different forms of government make laws with a view to their several interests", x: 120, y: 380, tag: "assumption" } },
-        { type: "connect", from: "c2", to: "c1", relation: "supports" },
-      ),
-    )
-    const report = await act(() => handle.asAgentRun(() => createScriptedRunner(agent).challenge()))
-    expect(handle.board.cards[report.cardId].x + CARD_WIDTH).toBeLessThanOrEqual(handle.board.cards[report.targetId].x)
   })
 
   test("never reuses a counter-quote", async () => {
