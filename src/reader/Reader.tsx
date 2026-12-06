@@ -1,4 +1,5 @@
 import { bindDrag, bindDragPreview, dragThreshold } from "@ui-sdk/core"
+import { Button } from "@ui-sdk/react/button"
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle } from "@ui-sdk/react/popover"
 import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
@@ -102,7 +103,7 @@ export function Reader({ board, activeCard, onMakeCard, onDropCard, onMarkPress,
     el?.scrollIntoView({ block: "center", behavior: "smooth" })
   }, [tension])
 
-  const startDrag = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const startDrag = (event: ReactPointerEvent<HTMLSpanElement>) => {
     if (!pending) return
     const grabbed = pending
     const handle = event.currentTarget
@@ -175,13 +176,14 @@ export function Reader({ board, activeCard, onMakeCard, onDropCard, onMarkPress,
           <PopoverTitle className="slip-title">Index this passage</PopoverTitle>
           <PopoverDescription className="slip-quote">{pending ? pending.quote : ""}</PopoverDescription>
           <div className="slip-actions">
-            <button type="button" className="key key-primary" onClick={make} aria-keyshortcuts={makeHint.ariaKeyshortcuts}>
+            <Button className="key key-primary" onClick={make} aria-keyshortcuts={makeHint.ariaKeyshortcuts}>
               Make card <kbd aria-hidden="true">{makeHint.text}</kbd>
-            </button>
-            <button type="button" className="key grip" onPointerDown={startDrag} aria-label="Drag onto the board" title="Drag onto the board">
-              <span aria-hidden="true" className="grip-dots" />
+            </Button>
+            {/* Pointer only: Make card is the keyboard and agent path to the same card. */}
+            <span className="key grip" aria-hidden="true" onPointerDown={startDrag}>
+              <span className="grip-dots" />
               Drag to board
-            </button>
+            </span>
           </div>
         </PopoverContent>
       </Popover>

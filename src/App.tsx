@@ -1,3 +1,4 @@
+import { Button } from "@ui-sdk/react/button"
 import { createMenuController, Menu, MenuContent, MenuGroupLabel, MenuItem, MenuItemIndicator, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "@ui-sdk/react/menu"
 import { Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/react/resizable"
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control"
@@ -135,7 +136,7 @@ export function App() {
           <span className="nameplate-sub">A Socratic card catalog</span>
         </div>
 
-        <Toolbar aria-label="Board" className="keys">
+        <Toolbar aria-label="Desk keys" className="keys">
           <ToolbarButton className="key" onClick={undo} disabled={!history.canUndo} aria-keyshortcuts={undoHint.ariaKeyshortcuts} onPointerDown={() => play("click")}>
             Undo <kbd aria-hidden="true">{undoHint.text}</kbd>
           </ToolbarButton>
@@ -148,6 +149,7 @@ export function App() {
           </ToolbarButton>
           <ToolbarButton
             className="key"
+            data-agent-confirm="Clears every card, arrow and folder from the desk"
             onPointerDown={() => play("click")}
             onClick={() => {
               api.current?.restore(emptyBoard, "clear")
@@ -173,9 +175,10 @@ export function App() {
         </div>
 
         <div className="socrates-bay">
-          <button type="button" className="key key-challenge" onClick={challenge} onPointerDown={() => play("click")} disabled={!runner || thinking} aria-busy={thinking}>
+          {/* The run is not returned: an agent's press would wait on it while the run's own agent.act waits behind that press. */}
+          <Button className="key key-challenge" onClick={() => void challenge()} onPointerDown={() => play("click")} disabled={!runner || thinking} aria-busy={thinking || undefined}>
             {thinking ? "Socrates is reading…" : "Challenge my board"}
-          </button>
+          </Button>
           <span className="runner-plate" title={runner?.name === "live" ? "Claude Opus 5.5 through the AI SDK" : "Deterministic counter-quotes, no API key"}>
             {runner?.name === "live" ? "Live Socrates" : "Scripted Socrates"}
           </span>
@@ -225,13 +228,13 @@ export function App() {
               {target.tag === "refuted" && <p className="slip-from">Conceded. Card {target.id} is marked refuted.</p>}
               <div className="slip-buttons">
                 {target.tag !== "refuted" && (
-                  <button type="button" className="key key-small" onPointerDown={() => play("click")} onClick={() => api.current?.tagCard(target.id, "refuted")}>
+                  <Button className="key key-small" onPointerDown={() => play("click")} onClick={() => api.current?.tagCard(target.id, "refuted")}>
                     Concede: mark {target.id} refuted
-                  </button>
+                  </Button>
                 )}
-                <button type="button" className="key key-small" onPointerDown={() => play("click")} onClick={() => api.current?.clearTension()}>
+                <Button className="key key-small" onPointerDown={() => play("click")} onClick={() => api.current?.clearTension()}>
                   {target.tag === "refuted" ? "Close the note" : "Set aside"}
-                </button>
+                </Button>
               </div>
             </aside>
           )}
