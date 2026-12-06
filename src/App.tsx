@@ -13,6 +13,7 @@ import type { SocraticRunner } from "./agent/runner"
 import { Board, type BoardApi } from "./board/Board"
 import { Contents } from "./chrome/Contents"
 import { Hint } from "./chrome/Hint"
+import { KeysHelp } from "./chrome/KeysHelp"
 import "./chrome/chrome.css"
 import { scrollBehavior, useMediaQuery } from "./motion"
 import { TAG_LABELS } from "./board/labels"
@@ -337,6 +338,7 @@ function ReadingDesk({ book, assetUrl }: Props) {
                 </ToolbarButton>
               </Hint>
               <ExportMenu text={text} board={board} />
+              <KeysHelp />
             </Toolbar>
 
             <div className="pill pill-ink">
@@ -418,27 +420,6 @@ function ReadingDesk({ book, assetUrl }: Props) {
             </p>
           )}
 
-          <details className="legend" open={!narrow}>
-            <summary className="legend-title">Keys on a card</summary>
-            <dl>
-              <dt>Arrows</dt>
-              <dd>next card on the desk</dd>
-              <dt>Alt + Arrows</dt>
-              <dd>slide the card</dd>
-              <dt>] / [</dt>
-              <dd>follow an arrow forward / back</dd>
-              <dt>C</dt>
-              <dd>draw an arrow, then Arrows and Enter</dd>
-              <dt>T</dt>
-              <dd>change the tag</dd>
-              <dt>Space</dt>
-              <dd>add to the selection</dd>
-              <dt>Enter</dt>
-              <dd>card menu</dd>
-              <dt>Delete</dt>
-              <dd>remove</dd>
-            </dl>
-          </details>
         </ResizablePanel>
       </Resizable>
 

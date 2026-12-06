@@ -77,3 +77,13 @@ test("clearing the desk needs a person", async () => {
   expect(result.error?.message).toMatch(/person/i)
   expect(Object.keys(board()?.cards ?? {})).toEqual(before)
 })
+
+test("the keys on a card stay out of the desk until asked for", async () => {
+  render(<App />)
+
+  expect(screen.queryByText("Follow an arrow forward or back")).toBeNull()
+  fireEvent.click(await screen.findByRole("button", { name: "Keys on a card" }))
+  const keys = await screen.findByRole("dialog", { name: "Keys on a card" })
+  expect(within(keys).getByText("Follow an arrow forward or back")).toBeTruthy()
+  expect(agent.snapshot().map((entry) => entry.label)).toContain("Keys on a card")
+})
