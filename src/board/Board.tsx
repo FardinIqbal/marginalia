@@ -1,8 +1,8 @@
 import { createParts, usePart, usePrimitive, type PartProps } from "@ui-sdk/react/primitive"
 import { useImperativeHandle, type Ref } from "react"
-import type { Board as BoardValue, Card } from "../domain/model"
-import { passage } from "../domain/text"
+import type { Board as BoardValue } from "../domain/model"
 import { SURFACE_HEIGHT, SURFACE_WIDTH } from "./geometry"
+import { cardName, sourceLine, TAG_LABELS } from "./labels"
 import { argumentBoard, type BoardOptions } from "./primitive"
 
 const parts = createParts(argumentBoard, {
@@ -17,21 +17,6 @@ const parts = createParts(argumentBoard, {
 })
 
 export type BoardApi = ReturnType<typeof usePrimitive<typeof argumentBoard>>["api"]
-
-export const TAG_LABELS = { claim: "Claim", assumption: "Assumption", counterexample: "Counterexample", refuted: "Refuted" } as const
-
-export function sourceLine(card: Card) {
-  if (!card.span) return "Unsourced"
-  const p = passage(card.span.passageId)
-  return `${p.speaker === "Narrator" ? "Narration" : p.speaker}, ${p.stephanus}`
-}
-
-export function cardName(board: BoardValue, id: string) {
-  const card = board.cards[id]
-  if (!card) return id
-  const words = card.quote.split(/\s+/).slice(0, 8).join(" ")
-  return `${TAG_LABELS[card.tag]} ${id}: ${words}${card.quote.split(/\s+/).length > 8 ? "…" : ""}`
-}
 
 type Props = Omit<BoardOptions, "value"> & {
   board: BoardValue
@@ -57,7 +42,7 @@ export function Board({ board, apiRef, defaultValue, onValueChange, relation, on
         <svg className="ink" width={SURFACE_WIDTH} height={SURFACE_HEIGHT} aria-hidden="true">
           <defs>
             {(["supports", "contradicts", "implies"] as const).map((kind) => (
-              <marker key={kind} id={`arrow-${kind}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+              <marker key={kind} id={`arrow-${kind}`} viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse">
                 <path d="M 0 1 L 10 5 L 0 9 z" className={`arrowhead arrowhead-${kind}`} />
               </marker>
             ))}
@@ -79,7 +64,7 @@ export function Board({ board, apiRef, defaultValue, onValueChange, relation, on
         {board.order.map((id) => {
           const card = board.cards[id]
           return (
-            <parts.Card key={id} value={id} className="card" aria-label={`${cardName(board, id)} (${sourceLine(card)})`}>
+            <parts.Card key={id} value={id} className="card" data-card={id} aria-label={`${cardName(board, id)} (${sourceLine(card)})`}>
               <span className="card-tab" data-tag={card.tag}>
                 {TAG_LABELS[card.tag]}
               </span>

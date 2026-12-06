@@ -1,122 +1,343 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { createMenuController, Menu, MenuContent, MenuGroupLabel, MenuItem, MenuItemIndicator, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "@ui-sdk/react/menu"
+import { Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/react/resizable"
+import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/react/segmented-control"
+import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts"
+import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
+import { Toolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/react/toolbar"
+import { useEffect, useRef, useState } from "react"
+import { agent } from "./agent/bridge"
+import { pickRunner } from "./agent/pick"
+import type { SocraticRunner } from "./agent/runner"
+import { Board, type BoardApi } from "./board/Board"
+import { TAG_LABELS } from "./board/labels"
+import { freeSpot } from "./board/geometry"
+import { useHistory } from "./board/useHistory"
+import { apply } from "./domain/apply"
+import { CARD_WIDTH, emptyBoard, RELATIONS, TAGS, type Board as BoardValue, type Relation, type Tag } from "./domain/model"
+import { quoteOf, spanOf } from "./domain/text"
+import { Reader, type Pending } from "./reader/Reader"
+import { cueFor, play, setMuted } from "./sound/sound"
 
-function App() {
-  const [count, setCount] = useState(0)
+const STORAGE = "marginalia:board:v1"
+const thesis = spanOf("p020", "justice is nothing else than the interest of the stronger")
+const premise = spanOf("p028", "the different forms of government make laws democratical, aristocratical, tyrannical, with a view to their several interests")
+
+const starter = [
+  { type: "addCard" as const, card: { quote: quoteOf(thesis), span: thesis, x: 520, y: 140 } },
+  { type: "addCard" as const, card: { quote: quoteOf(premise), span: premise, x: 120, y: 380, tag: "assumption" as const } },
+  { type: "connect" as const, from: "c2", to: "c1", relation: "supports" as const },
+].reduce(apply, emptyBoard)
+
+function loadBoard(): BoardValue {
+  try {
+    const saved = localStorage.getItem(STORAGE)
+    return saved ? (JSON.parse(saved) as BoardValue) : starter
+  } catch {
+    return starter
+  }
+}
+
+const initial = loadBoard()
+
+export function App() {
+  const api = useRef<BoardApi>(null)
+  const history = useHistory(initial, api)
+  const board = history.board
+  const [relation, setRelation] = useState<Relation>("supports")
+  const [muted, setMutedState] = useState(() => localStorage.getItem("marginalia:muted") === "1")
+  const [activeCard, setActiveCard] = useState<string | null>(null)
+  const [runner, setRunner] = useState<SocraticRunner | null>(null)
+  const [thinking, setThinking] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [cardMenu] = useState(() => createMenuController<{ id: string }>())
+  const [edgeMenu] = useState(() => createMenuController<{ id: string }>())
+  const undoHint = useShortcutHint("mod+z")
+  const redoHint = useShortcutHint("mod+shift+z")
+
+  useEffect(() => void pickRunner(agent).then(setRunner), [])
+  useEffect(() => localStorage.setItem(STORAGE, JSON.stringify(board)), [board])
+  useEffect(() => {
+    setMuted(muted)
+    localStorage.setItem("marginalia:muted", muted ? "1" : "0")
+  }, [muted])
+
+  const onValueChange: typeof history.onValueChange = (next, details) => {
+    history.onValueChange(next, details)
+    const cue = cueFor(details.reason)
+    if (cue) play(cue)
+  }
+
+  const undo = () => history.undo()
+  const redo = () => history.redo()
+  useShortcut("mod+z", undo, { description: "Undo" })
+  useShortcut("mod+shift+z", redo, { description: "Redo" })
+
+  const boardScroll = () => document.querySelector<HTMLElement>(".board-scroll")
+
+  const makeCard = (pending: Pending) => {
+    const scroll = boardScroll()
+    const near = { x: (scroll?.scrollLeft ?? 0) + 80, y: (scroll?.scrollTop ?? 0) + 120 }
+    const spot = freeSpot(board, near)
+    const id = api.current?.addCard({ quote: pending.quote, span: pending.span, ...spot })
+    if (id) setActiveCard(id)
+  }
+
+  const dropCard = (pending: Pending, clientX: number, clientY: number) => {
+    const rect = boardScroll()?.getBoundingClientRect()
+    if (!rect || clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return false
+    const at = api.current!.toSurface(clientX, clientY)
+    const id = api.current!.addCard({ quote: pending.quote, span: pending.span, x: Math.max(0, at.x - CARD_WIDTH / 2), y: Math.max(0, at.y - 24) })
+    if (id) setActiveCard(id)
+    return Boolean(id)
+  }
+
+  const groupSelected = () => {
+    const ids = api.current?.selected() ?? []
+    if (ids.length < 2) {
+      setNotice("Select two or more cards first: shift-click them, or press Space on each.")
+      return
+    }
+    api.current?.group(ids, `Folder ${Object.keys(board.groups).length + 1}`)
+    api.current?.clearSelection()
+  }
+
+  const ungroupFocused = (id: string | null) => {
+    const groupId = id ? board.cards[id]?.groupId : null
+    if (groupId) api.current?.ungroup(groupId)
+  }
+
+  const challenge = async () => {
+    if (!runner || thinking) return
+    play("stamp")
+    setThinking(true)
+    setNotice(null)
+    try {
+      const report = await history.asAgentRun(() => runner.challenge())
+      setActiveCard(report.cardId)
+      requestAnimationFrame(() =>
+        document.querySelector(`[data-card="${report.cardId}"]`)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }),
+      )
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error))
+    } finally {
+      setThinking(false)
+    }
+  }
+
+  const tension = board.tension
+  const target = tension ? board.cards[tension.targetId] : null
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div className="desk">
+      <header className="rail">
+        <div className="nameplate">
+          <span className="nameplate-title">Marginalia</span>
+          <span className="nameplate-sub">A Socratic card catalog</span>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
 
-      <div className="ticks"></div>
+        <Toolbar aria-label="Board" className="keys">
+          <ToolbarButton className="key" onClick={undo} disabled={!history.canUndo} aria-keyshortcuts={undoHint.ariaKeyshortcuts} onPointerDown={() => play("click")}>
+            Undo <kbd aria-hidden="true">{undoHint.text}</kbd>
+          </ToolbarButton>
+          <ToolbarButton className="key" onClick={redo} disabled={!history.canRedo} aria-keyshortcuts={redoHint.ariaKeyshortcuts} onPointerDown={() => play("click")}>
+            Redo <kbd aria-hidden="true">{redoHint.text}</kbd>
+          </ToolbarButton>
+          <ToolbarSeparator className="key-gap" />
+          <ToolbarButton className="key" onClick={groupSelected} onPointerDown={() => play("click")}>
+            File in folder
+          </ToolbarButton>
+          <ToolbarButton
+            className="key"
+            onPointerDown={() => play("click")}
+            onClick={() => {
+              api.current?.restore(emptyBoard, "clear")
+              setNotice(null)
+            }}
+          >
+            Clear desk
+          </ToolbarButton>
+        </Toolbar>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+        <div className="ink-well">
+          <span className="ink-label" id="ink-label">
+            Arrow ink
+          </span>
+          <SegmentedControl aria-labelledby="ink-label" value={relation} onValueChange={(value) => { setRelation(value as Relation); play("click") }} className="ink-switch">
+            <SegmentedControlIndicator className="ink-indicator" />
+            {RELATIONS.map((kind) => (
+              <SegmentedControlItem key={kind} value={kind} className="ink-option" data-relation={kind}>
+                {kind}
+              </SegmentedControlItem>
+            ))}
+          </SegmentedControl>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+        <div className="socrates-bay">
+          <button type="button" className="key key-challenge" onClick={challenge} onPointerDown={() => play("click")} disabled={!runner || thinking} aria-busy={thinking}>
+            {thinking ? "Socrates is reading…" : "Challenge my board"}
+          </button>
+          <span className="runner-plate" title={runner?.name === "live" ? "Claude Opus 5.5 through the AI SDK" : "Deterministic counter-quotes, no API key"}>
+            {runner?.name === "live" ? "Live Socrates" : "Scripted Socrates"}
+          </span>
+        </div>
+
+        <label className="lever">
+          <span className="lever-label">Sound</span>
+          <Switch checked={!muted} onCheckedChange={(on) => setMutedState(!on)} className="lever-switch">
+            <SwitchThumb className="lever-thumb" />
+          </Switch>
+        </label>
+      </header>
+
+      <Resizable className="workbench">
+        <ResizablePanel defaultSize={42} minSize={24} className="pane pane-reader">
+          <Reader
+            board={board}
+            activeCard={activeCard}
+            onMakeCard={makeCard}
+            onDropCard={dropCard}
+            onMarkPress={(id) => {
+              setActiveCard(id)
+              api.current?.focusCard(id)
+            }}
+            onClick={() => setNotice(null)}
+          />
+        </ResizablePanel>
+        <ResizableHandle aria-label="Resize the reader and the board" className="splitter" />
+        <ResizablePanel minSize={30} className="pane pane-board">
+          <Board
+            aria-label="Argument board"
+            className="board"
+            apiRef={api}
+            board={board}
+            defaultValue={initial}
+            onValueChange={onValueChange}
+            relation={relation}
+            onCardFocus={setActiveCard}
+            onCardMenu={(id, el) => void cardMenu.open({ payload: { id }, anchor: el })}
+            onEdgeMenu={(id, el) => void edgeMenu.open({ payload: { id }, anchor: el })}
+          />
+
+          {tension && target && (
+            <aside className="margin-slip" aria-label="Socrates asks">
+              <p className="slip-from">Socrates, against card {target.id}</p>
+              <p className="slip-question">{tension.question}</p>
+              {target.tag === "refuted" && <p className="slip-from">Conceded. Card {target.id} is marked refuted.</p>}
+              <div className="slip-buttons">
+                {target.tag !== "refuted" && (
+                  <button type="button" className="key key-small" onPointerDown={() => play("click")} onClick={() => api.current?.tagCard(target.id, "refuted")}>
+                    Concede: mark {target.id} refuted
+                  </button>
+                )}
+                <button type="button" className="key key-small" onPointerDown={() => play("click")} onClick={() => api.current?.clearTension()}>
+                  {target.tag === "refuted" ? "Close the note" : "Set aside"}
+                </button>
+              </div>
+            </aside>
+          )}
+
+          {notice && (
+            <p className="notice" role="status">
+              {notice}
+            </p>
+          )}
+
+          <details className="legend" open>
+            <summary className="legend-title">Keys on a card</summary>
+            <dl>
+              <dt>Arrows</dt>
+              <dd>next card on the desk</dd>
+              <dt>Alt + Arrows</dt>
+              <dd>slide the card</dd>
+              <dt>] / [</dt>
+              <dd>follow an arrow forward / back</dd>
+              <dt>C</dt>
+              <dd>draw an arrow, then Arrows and Enter</dd>
+              <dt>T</dt>
+              <dd>change the tag</dd>
+              <dt>Space</dt>
+              <dd>add to the selection</dd>
+              <dt>Enter</dt>
+              <dd>card menu</dd>
+              <dt>Delete</dt>
+              <dd>remove</dd>
+            </dl>
+          </details>
+        </ResizablePanel>
+      </Resizable>
+
+      <Menu
+        controller={cardMenu}
+        onAction={(action) => {
+          const id = cardMenu.getPayload()?.id
+          if (!id) return
+          if (action === "connect") setTimeout(() => api.current?.startConnect(id))
+          if (action === "select") api.current?.select(id, true)
+          if (action === "group") groupSelected()
+          if (action === "ungroup") ungroupFocused(id)
+          if (action === "delete") api.current?.removeCard(id)
+        }}
+      >
+        <MenuContent<{ id: string }> className="drawer-menu" align="start">
+          {(state) => {
+            const card = state.payload ? board.cards[state.payload.id] : null
+            if (!card) return null
+            return (
+              <>
+                <MenuRadioGroup value={card.tag} onValueChange={(tag) => api.current?.tagCard(card.id, tag as Tag)}>
+                  <MenuGroupLabel className="drawer-label">Tag card {card.id}</MenuGroupLabel>
+                  {TAGS.map((tag) => (
+                    <MenuRadioItem key={tag} value={tag} closeOnSelect className="drawer-item" data-tag={tag}>
+                      <MenuItemIndicator className="drawer-check" />
+                      {TAG_LABELS[tag]}
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+                <MenuSeparator className="drawer-rule" />
+                <MenuItem value="connect" className="drawer-item">Draw an arrow from here</MenuItem>
+                <MenuItem value="select" className="drawer-item">Add to selection</MenuItem>
+                <MenuItem value="group" className="drawer-item">File selection in a folder</MenuItem>
+                {card.groupId && <MenuItem value="ungroup" className="drawer-item">Take out of folder</MenuItem>}
+                <MenuSeparator className="drawer-rule" />
+                <MenuItem value="delete" className="drawer-item">Remove card</MenuItem>
+              </>
+            )
+          }}
+        </MenuContent>
+      </Menu>
+
+      <Menu
+        controller={edgeMenu}
+        onAction={(action) => {
+          const id = edgeMenu.getPayload()?.id
+          if (id && action === "remove") api.current?.removeEdge(id)
+        }}
+      >
+        <MenuContent<{ id: string }> className="drawer-menu" align="center">
+          {(state) => {
+            const edge = state.payload ? board.edges[state.payload.id] : null
+            if (!edge) return null
+            return (
+              <>
+                <MenuRadioGroup value={edge.relation} onValueChange={(kind) => api.current?.relabelEdge(edge.id, kind as Relation)}>
+                  <MenuGroupLabel className="drawer-label">
+                    Arrow {edge.from} to {edge.to}
+                  </MenuGroupLabel>
+                  {RELATIONS.map((kind) => (
+                    <MenuRadioItem key={kind} value={kind} closeOnSelect className="drawer-item" data-relation={kind}>
+                      <MenuItemIndicator className="drawer-check" />
+                      {kind}
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+                <MenuSeparator className="drawer-rule" />
+                <MenuItem value="remove" className="drawer-item">Remove arrow</MenuItem>
+              </>
+            )
+          }}
+        </MenuContent>
+      </Menu>
+    </div>
   )
 }
 
-export default App

@@ -138,7 +138,7 @@ export const argumentBoard = definePrimitive({
       connect: (from, to, details) =>
         run(
           { type: "connect", from: cardOfPort(from), to: cardOfPort(to), relation: context.options().relation ?? "supports" },
-          details,
+          { ...details, reason: `connect-${details.reason}` },
         ),
       label: (port) => nameOf(cardOfPort(port)),
     })
@@ -184,7 +184,7 @@ export const argumentBoard = definePrimitive({
         return run({ type: "markTension", tension: { ...tension, edgeId, passageId } }, { reason: "tension" })
       },
       clearTension: () => run({ type: "clearTension" }, { reason: "clear-tension" }),
-      restore: (snapshot: Board, reason: "undo" | "redo") => {
+      restore: (snapshot: Board, reason: "undo" | "redo" | "clear") => {
         wire.cancel()
         return run({ type: "restore", board: snapshot }, { reason })
       },
@@ -218,6 +218,11 @@ export const argumentBoard = definePrimitive({
     }),
     surface: slot({
       attrs: () => ({ style: css({ width: `${SURFACE_WIDTH}px`, height: `${SURFACE_HEIGHT}px` }) }),
+      on: {
+        pointerdown: (event, { el, api }) => {
+          if (event.target === el) api.clearSelection()
+        },
+      },
     }),
     card: slot<Item>({
       props: { value: "string" },
@@ -235,7 +240,7 @@ export const argumentBoard = definePrimitive({
           tabindex: part.api.roving.tabIndex(state, part),
           "aria-pressed": String(state.selected.includes(part.key)),
           "aria-roledescription": "premise card",
-          "aria-keyshortcuts": "Enter T C Delete [ ]",
+          "aria-keyshortcuts": "Enter Space T C Delete [ ]",
           "data-tag": card?.tag,
           "data-author": card?.author,
           "data-selected": state.selected.includes(part.key) ? "" : undefined,
@@ -255,6 +260,7 @@ export const argumentBoard = definePrimitive({
           if (e.altKey || e.ctrlKey || e.metaKey) return
           const actions: Record<string, () => unknown> = {
             Enter: () => api.openCardMenu(key, el!),
+            " ": () => api.select(key, true),
             t: () => api.cycleTag(key),
             T: () => api.cycleTag(key),
             c: () => api.startConnect(key),
@@ -311,7 +317,6 @@ export const argumentBoard = definePrimitive({
           "data-relation": edge?.relation,
           "data-author": edge?.author,
           "data-tension": state.value.tension?.edgeId === key ? "" : undefined,
-          "marker-end": `url(#arrow-${edge?.relation ?? "supports"})`,
         }
       },
       live: live((state, { key }) => {

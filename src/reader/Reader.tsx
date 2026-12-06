@@ -115,7 +115,7 @@ export function Reader({ board, activeCard, onMakeCard, onDropCard, onMarkPress,
         preview.el.dataset.dragPreview = ""
         document.body.dataset.dragging = "card"
       },
-      onMove: ({ x, y }) => preview?.move(x - event.clientX, y - event.clientY),
+      onMove: ({ x, y }) => preview?.move(x, y),
       onEnd: (end, canceled) => {
         preview?.remove()
         delete document.body.dataset.dragging

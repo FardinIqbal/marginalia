@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react"
+import { act, fireEvent, screen } from "@testing-library/react"
 import { describe, expect, test } from "vitest"
 import { agent } from "../agent/bridge"
 import { boardOf, renderBoard } from "../test/harness"
@@ -41,6 +41,21 @@ describe("board primitive", () => {
 
     act(() => void handle.redo())
     expect(Object.keys(handle.board.edges)).toHaveLength(1)
+  })
+
+  test("Space adds the focused card to the selection, and a click on the desk clears it", () => {
+    const { container } = renderBoard(seeded)
+    const [first, second] = screen.getAllByRole("button", { name: /^Claim c\d/ })
+    fireEvent.keyDown(first, { key: " " })
+    fireEvent.keyDown(second, { key: " " })
+    expect(first.getAttribute("aria-pressed")).toBe("true")
+    expect(second.getAttribute("aria-pressed")).toBe("true")
+
+    fireEvent.keyDown(first, { key: " " })
+    expect(first.getAttribute("aria-pressed")).toBe("false")
+
+    fireEvent.pointerDown(container.querySelector(".board-surface")!)
+    expect(second.getAttribute("aria-pressed")).toBe("false")
   })
 
   test("an invalid agent step fails with the reducer's message", async () => {
