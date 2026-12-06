@@ -29,8 +29,9 @@ export function spanOf(passageId: string, phrase: string): Span {
   return { passageId: p.id, start, end: start + phrase.length }
 }
 
-export function findPhrase(phrase: string): Span {
-  const p = passages.find((candidate) => candidate.text.includes(phrase))
-  if (!p) throw new Error(`"${phrase}" is not in the text.`)
-  return spanOf(p.id, phrase)
+export function locateQuote(quote: string): Span | null {
+  const wanted = quote.trim().replace(/^[“"‘']+|[”"’']+$/g, "")
+  if (wanted.length < 3) return null
+  const p = passages.find((candidate) => candidate.text.includes(wanted))
+  return p ? spanOf(p.id, wanted) : null
 }

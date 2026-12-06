@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { apply } from "./apply"
 import { emptyBoard, type Board, type Command } from "./model"
-import { findPhrase, passages, quoteOf } from "./text"
+import { locateQuote, passages, quoteOf } from "./text"
 
 const run = (...commands: Command[]) => commands.reduce(apply, emptyBoard)
 
@@ -113,7 +113,8 @@ describe("apply", () => {
 
 describe("text", () => {
   test("the thesis is verbatim Jowett", () => {
-    const span = findPhrase("justice is nothing else than the interest of the stronger")
-    expect(quoteOf(span)).toBe("justice is nothing else than the interest of the stronger")
+    const span = locateQuote("“justice is nothing else than the interest of the stronger”")
+    expect(span && quoteOf(span)).toBe("justice is nothing else than the interest of the stronger")
+    expect(locateQuote("justice is merely convention")).toBeNull()
   })
 })

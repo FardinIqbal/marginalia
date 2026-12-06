@@ -14,6 +14,7 @@ import {
 } from "@ui-sdk/core"
 import { apply } from "../domain/apply"
 import { CARD_HEIGHT, CARD_WIDTH, emptyBoard, nextTag, type Board, type Command, type NewCard, type Relation, type Tag, type Tension } from "../domain/model"
+import { locateQuote } from "../domain/text"
 import { curve, edgeEnds, folderBox, inPort, midpoint, outPort, placed, SURFACE_HEIGHT, SURFACE_WIDTH } from "./geometry"
 
 export type BoardChangeDetails = { reason: string }
@@ -160,19 +161,28 @@ export const argumentBoard = definePrimitive({
     return {
       addCard: (card: NewCard) => {
         const before = board()
-        run({ type: "addCard", card }, { reason: "add-card" })
+        const span = card.span ?? (typeof card.quote === "string" ? locateQuote(card.quote) : null)
+        if (card.author === "socrates" && !span) throw new Error("A Socratic card must quote the text verbatim. That quote is not in the passages.")
+        run({ type: "addCard", card: { ...card, span } }, { reason: "add-card" })
         return board().order.find((id) => !before.cards[id]) ?? null
       },
       moveCard: (id: string, x: number, y: number) => run({ type: "moveCards", positions: { [id]: { x, y } } }, { reason: "imperative" }),
       tagCard: (id: string, tag: Tag) => run({ type: "tagCard", id, tag }, { reason: "tag" }),
       removeCard: (id: string) => run({ type: "removeCard", id }, { reason: "remove-card" }),
-      connect: (from: string, to: string, relation: Relation, author: "reader" | "socrates" = "reader") =>
-        run({ type: "connect", from, to, relation, author }, { reason: "connect" }),
+      connect: (from: string, to: string, relation: Relation, author: "reader" | "socrates" = "reader", id?: string) =>
+        run({ type: "connect", from, to, relation, author, id }, { reason: "connect" }),
       relabelEdge: (id: string, relation: Relation) => run({ type: "relabelEdge", id, relation }, { reason: "relabel" }),
       removeEdge: (id: string) => run({ type: "removeEdge", id }, { reason: "remove-edge" }),
       group: (ids: string[], label: string) => run({ type: "group", ids, label }, { reason: "group" }),
       ungroup: (id: string) => run({ type: "ungroup", id }, { reason: "ungroup" }),
-      markTension: (tension: Tension) => run({ type: "markTension", tension }, { reason: "tension" }),
+      markTension: (tension: Omit<Tension, "edgeId" | "passageId"> & Partial<Pick<Tension, "edgeId" | "passageId">>) => {
+        const current = board()
+        const edgeId = tension.edgeId ?? Object.values(current.edges).find((e) => e.from === tension.cardId && e.to === tension.targetId)?.id
+        const passageId = tension.passageId ?? current.cards[tension.cardId]?.span?.passageId
+        if (!edgeId) throw new Error(`No arrow from ${tension.cardId} to ${tension.targetId}. Connect them first.`)
+        if (!passageId) throw new Error(`Card ${tension.cardId} has no source passage.`)
+        return run({ type: "markTension", tension: { ...tension, edgeId, passageId } }, { reason: "tension" })
+      },
       clearTension: () => run({ type: "clearTension" }, { reason: "clear-tension" }),
       restore: (snapshot: Board, reason: "undo" | "redo") => {
         wire.cancel()
