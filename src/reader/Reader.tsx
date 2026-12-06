@@ -5,6 +5,7 @@ import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts"
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -12,16 +13,23 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type Ref,
   type WheelEvent as ReactWheelEvent,
 } from "react"
 import type { Block, BookText, Locator, Run, TextBlock } from "../domain/book"
 import type { Board } from "../domain/model"
 import { usePagination, type Layout, type Pages, type Target } from "./pagination"
+import type { Aloud, Passage } from "./readAloud"
 import "./reader.css"
 
 export type Pending = { span: Locator; quote: string; range: Range }
 
 type Mark = { id: string; start: number; end: number }
+
+export type ReaderApi = {
+  /** The text from the top of the page onward, with the offset of the first word on the page. */
+  passagesFromHere(): { passages: Passage[]; offset: number }
+}
 
 type Props = {
   board: Board
@@ -35,6 +43,10 @@ type Props = {
   /** A new object jumps to the start of that section. */
   goTo?: { section: number } | null
   onPosition?: (blockId: string) => void
+  /** Runs when the reader moves the page themselves. */
+  onNavigate?: () => void
+  aloud?: Aloud
+  ref?: Ref<ReaderApi>
   assetUrl?: (asset: string) => string | undefined
   onMakeCard: (pending: Pending) => void
   onDropCard: (pending: Pending, clientX: number, clientY: number) => boolean
@@ -47,6 +59,31 @@ function offsetWithin(root: Element, node: Node, offset: number) {
   range.selectNodeContents(root)
   range.setEnd(node, offset)
   return range.toString().length
+}
+
+function rangeAt(root: Element, offset: number): Range | null {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let left = offset
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const length = node.textContent?.length ?? 0
+    if (left < length) {
+      const range = document.createRange()
+      range.setStart(node, left)
+      range.setEnd(node, left + 1)
+      return range
+    }
+    left -= length
+  }
+  return null
+}
+
+function caretAt(x: number, y: number): { node: Node; offset: number } | null {
+  if (document.caretPositionFromPoint) {
+    const at = document.caretPositionFromPoint(x, y)
+    return at && { node: at.offsetNode, offset: at.offset }
+  }
+  const range = document.caretRangeFromPoint?.(x, y)
+  return range ? { node: range.startContainer, offset: range.startOffset } : null
 }
 
 function readSelection(container: HTMLElement, book: BookText): Pending | null {
@@ -100,6 +137,9 @@ export function Reader({
   startAt,
   goTo,
   onPosition,
+  onNavigate,
+  aloud,
+  ref,
   assetUrl,
   onMakeCard,
   onDropCard,
@@ -174,12 +214,13 @@ export function Reader({
 
   const turn = useCallback(
     (by: 1 | -1) => {
+      onNavigate?.()
       setPending(null)
       const result = pagesRef.current?.turn(by)
       if (result === "end" && sectionIndex < sections.length - 1) goToSection(sectionIndex + 1, 0)
       if (result === "start" && sectionIndex > 0) goToSection(sectionIndex - 1, "last")
     },
-    [goToSection, sectionIndex, sections.length],
+    [goToSection, onNavigate, sectionIndex, sections.length],
   )
 
   const showBlock = useCallback(
@@ -196,6 +237,7 @@ export function Reader({
 
   useEffect(() => {
     if (!goTo) return
+    onNavigate?.()
     const frame = requestAnimationFrame(() => {
       if (goTo.section === sectionIndex) {
         const first = container.current?.querySelector("[data-block]")
@@ -205,6 +247,53 @@ export function Reader({
     return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goTo])
+
+  // Starts at the first word on the page, not the start of a paragraph carried over from the page before.
+  useImperativeHandle(
+    ref,
+    () => ({
+      passagesFromHere() {
+        const view = viewport.current
+        const first = pagesRef.current?.firstVisible() ?? container.current?.querySelector<HTMLElement>("[data-block]")
+        const shown = section.blocks.findIndex((b) => b.id === first?.dataset.block)
+        const start = section.blocks.slice(Math.max(0, shown)).find((b): b is TextBlock => b.kind === "text")
+        const at = start ? book.textBlocks.indexOf(start) : -1
+        if (at < 0 || !view) return { passages: [], offset: 0 }
+        const passages = book.textBlocks.slice(at).filter((b) => b.text.trim()).map((b) => ({ blockId: b.id as string, text: b.text }))
+        const textEl = container.current?.querySelector(`[data-block-text="${CSS.escape(start!.id)}"]`)
+        const box = view.getBoundingClientRect()
+        const r = textEl?.getBoundingClientRect()
+        const carried = r && (layout === "paged" ? r.left < box.left - 1 : r.top < box.top - 1)
+        const caret = carried ? caretAt(layout === "paged" ? box.left + 4 : r.left + 4, box.top + 8) : null
+        if (!textEl || !caret || !textEl.contains(caret.node) || passages[0]?.blockId !== start!.id) return { passages, offset: 0 }
+        const offset = offsetWithin(textEl, caret.node, caret.offset)
+        return { passages, offset: offset - (start!.text.slice(0, offset).match(/\S*$/)?.[0].length ?? 0) }
+      },
+    }),
+    [book, layout, section],
+  )
+
+  const reading = aloud && aloud.status !== "idle" ? aloud : null
+  useEffect(() => {
+    if (reading?.status !== "playing") return
+    const { blockId, offset } = reading
+    const owner = book.sectionOf(blockId)
+    const index = owner ? sections.indexOf(owner) : -1
+    if (index < 0) return
+    const frame = requestAnimationFrame(() => {
+      if (index !== sectionIndex) return goToSection(index, `[data-block="${CSS.escape(blockId)}"]`)
+      const textEl = container.current?.querySelector(`[data-block-text="${CSS.escape(blockId)}"]`)
+      const view = viewport.current
+      if (!textEl || !view) return
+      const target = rangeAt(textEl, offset) ?? textEl
+      const r = target.getBoundingClientRect()
+      const box = view.getBoundingClientRect()
+      if (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1) pagesRef.current?.show(target)
+    })
+    return () => cancelAnimationFrame(frame)
+    // Follows the voice only: a relayout or a section change must not pull the page back by itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reading?.status, reading?.blockId, reading?.offset])
 
   const tension = board.tension
   useEffect(() => {
@@ -338,6 +427,7 @@ export function Reader({
         data-role={block.role}
         data-speaker={block.speaker}
         data-tension={tension?.blockId === block.id ? "" : undefined}
+        data-reading={reading?.blockId === block.id ? reading.status : undefined}
       >
         {block.margin && (
           <span className="margin-ref" aria-label={`Stephanus ${block.margin}`}>
@@ -397,7 +487,14 @@ export function Reader({
             )}
             {section.blocks.map(renderBlock)}
             {layout === "scrolled" && !last && (
-              <button type="button" className="key section-next" onClick={() => goToSection(sectionIndex + 1, 0)}>
+              <button
+                type="button"
+                className="key section-next"
+                onClick={() => {
+                  onNavigate?.()
+                  goToSection(sectionIndex + 1, 0)
+                }}
+              >
                 Next: {sections[sectionIndex + 1].title}
               </button>
             )}

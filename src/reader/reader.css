@@ -9,6 +9,8 @@
   --page-gap: 64px;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  /* Lets the frame shrink when the desk opens; otherwise the old page width holds it open and the observer never fires. */
+  grid-template-columns: minmax(0, 1fr);
   height: 100%;
   background: var(--background);
   color: var(--foreground);
@@ -158,6 +160,21 @@ h4.block {
   background: var(--foreground);
 }
 
+.block[data-role] {
+  border-radius: 6px;
+  transition: background-color 240ms ease, box-shadow 240ms ease;
+}
+
+.block[data-reading] {
+  --reading-tint: color-mix(in oklch, var(--foreground) 6%, var(--background));
+  background: var(--reading-tint);
+  box-shadow: 0 0 0 6px var(--reading-tint);
+}
+
+.block[data-reading="paused"] {
+  --reading-tint: color-mix(in oklch, var(--foreground) 3%, var(--background));
+}
+
 .block:has(> .margin-ref) {
   padding-inline-end: 2.75rem;
 }
@@ -269,5 +286,11 @@ h4.block {
 
   .page-turn {
     width: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block[data-role] {
+    transition: none;
   }
 }

@@ -1,7 +1,7 @@
 import { act } from "@testing-library/react"
 import { MockLanguageModelV4 } from "ai/test"
 import { describe, expect, test } from "vitest"
-import { boardOf, renderBoard } from "../test/harness"
+import { boardOf, renderBoard, text } from "../test/harness"
 import { agent } from "./bridge"
 import { createLiveRunner } from "./live"
 import { createScriptedRunner, weakestClaim } from "./scripted"
@@ -15,7 +15,7 @@ const thesis = boardOf(
 describe("scripted Socrates", () => {
   test("challenges the weakest claim through the bridge, and one undo reverts it exactly", async () => {
     const { handle } = renderBoard(thesis)
-    const runner = createScriptedRunner(agent)
+    const runner = createScriptedRunner(agent, text)
     const report = await act(() => handle.asAgentRun(() => runner.challenge()))
 
     expect(report.targetId).toBe("c1")
@@ -34,7 +34,7 @@ describe("scripted Socrates", () => {
 
   test("plants the thesis on an empty board, then challenges it", async () => {
     const { handle } = renderBoard(boardOf())
-    const report = await act(() => handle.asAgentRun(() => createScriptedRunner(agent).challenge()))
+    const report = await act(() => handle.asAgentRun(() => createScriptedRunner(agent, text).challenge()))
     expect(handle.board.order).toHaveLength(2)
     expect(handle.board.cards[report.targetId].quote).toBe("justice is nothing else than the interest of the stronger")
     act(() => void handle.undo())
@@ -43,7 +43,7 @@ describe("scripted Socrates", () => {
 
   test("never reuses a counter-quote", async () => {
     const { handle } = renderBoard(thesis)
-    const runner = createScriptedRunner(agent)
+    const runner = createScriptedRunner(agent, text)
     const first = await act(() => handle.asAgentRun(() => runner.challenge()))
     const second = await act(() => handle.asAgentRun(() => runner.challenge()))
     expect(handle.board.cards[first.cardId].quote).not.toBe(handle.board.cards[second.cardId].quote)
@@ -53,7 +53,7 @@ describe("scripted Socrates", () => {
     const { handle } = renderBoard(boardOf())
     const overlapping = "is not only obedience to the interest of the stronger"
     act(() => void handle.api()!.addCard({ quote: overlapping, x: 80, y: 120 }))
-    const report = await act(() => handle.asAgentRun(() => createScriptedRunner(agent).challenge()))
+    const report = await act(() => handle.asAgentRun(() => createScriptedRunner(agent, text).challenge()))
     expect(handle.board.cards[report.cardId].span?.blockId).not.toBe("p043")
   })
 
@@ -106,7 +106,7 @@ describe("live Socrates on the AI SDK", () => {
       ],
     })
 
-    const report = await act(() => handle.asAgentRun(() => createLiveRunner(agent, model).challenge()))
+    const report = await act(() => handle.asAgentRun(() => createLiveRunner(agent, model, text).challenge()))
 
     expect(model.doGenerateCalls).toHaveLength(3)
     expect(report).toMatchObject({ runner: "live", cardId: "s1", targetId: "c1", question: "Whom does the art of ruling serve?" })

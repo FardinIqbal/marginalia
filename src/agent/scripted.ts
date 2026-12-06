@@ -1,7 +1,10 @@
 import { freeSpot } from "../board/geometry"
 import { CARD_HEIGHT, CARD_WIDTH, type Board, type Card, type Tension } from "../domain/model"
+import { REPUBLIC_ID } from "../books/republic"
+import type { BookText } from "../domain/book"
 import type { Agent } from "./bridge"
-import { counterQuotes, republicText, THESIS, type CounterQuote } from "./counterQuotes"
+import { counterQuotes, THESIS, type CounterQuote, type CuratedQuote } from "./counterQuotes"
+import { lexicalCounter } from "./lexical"
 import type { ChallengeReport, SocraticRunner } from "./runner"
 
 const words = (text: string) => new Set(text.toLowerCase().match(/[a-z]+/g) ?? [])
@@ -37,14 +40,23 @@ export function weakestClaim(board: Board): Card | null {
   return [...pool].sort((a, b) => score(b) - score(a) || degree(a) - degree(b) || board.order.indexOf(a.id) - board.order.indexOf(b.id))[0]
 }
 
-export function pickCounter(board: Board, target: Card): CounterQuote | null {
+function curatedCounter(board: Board, target: Card): CounterQuote | null {
   const used = board.order.flatMap((id) => board.cards[id].span ?? [])
   const fresh = counterQuotes.filter((q) => !used.some((s) => s.blockId === q.span.blockId && s.start < q.span.end && q.span.start < s.end))
   if (!fresh.length) return null
   const vocabulary = words(target.quote)
-  const overlap = (q: CounterQuote) => q.keywords.filter((k) => vocabulary.has(k)).length
+  const overlap = (q: CuratedQuote) => q.keywords.filter((k) => vocabulary.has(k)).length
   return [...fresh].sort((a, b) => overlap(b) - overlap(a))[0]
 }
+
+export const isRepublic = (text: BookText) => text.book.id === REPUBLIC_ID
+
+// The Republic's hand-picked quotes come first; once they run out it falls back to the same lexical pick as any book.
+export function pickCounter(text: BookText, board: Board, target: Card): CounterQuote | null {
+  return (isRepublic(text) ? curatedCounter(board, target) : null) ?? lexicalCounter(text, board, target)
+}
+
+export const EMPTY_DESK = "Make a card from the book first, and Socrates will answer it."
 
 const freeId = (board: Board, prefix: string) => {
   let n = 1
@@ -52,7 +64,7 @@ const freeId = (board: Board, prefix: string) => {
   return `${prefix}${n}`
 }
 
-export function createScriptedRunner(agent: Agent): SocraticRunner {
+export function createScriptedRunner(agent: Agent, text: BookText): SocraticRunner {
   return {
     name: "scripted",
     async challenge(): Promise<ChallengeReport> {
@@ -60,12 +72,13 @@ export function createScriptedRunner(agent: Agent): SocraticRunner {
       let board = readBoard(agent, ref)
 
       if (!weakestClaim(board)) {
+        if (!isRepublic(text)) throw new Error(board.order.length ? "There is no claim to challenge." : EMPTY_DESK)
         const planted = await agent.act({
           steps: [
             {
               ref,
               action: "addCard",
-              args: [{ id: freeId(board, "t"), quote: republicText.quoteOf(THESIS), span: THESIS, x: 120, y: 160, tag: "claim", author: "socrates" }],
+              args: [{ id: freeId(board, "t"), quote: text.quoteOf(THESIS), span: THESIS, x: 120, y: 160, tag: "claim", author: "socrates" }],
             },
           ],
         })
@@ -75,7 +88,7 @@ export function createScriptedRunner(agent: Agent): SocraticRunner {
 
       const target = weakestClaim(board)
       if (!target) throw new Error("There is no claim to challenge.")
-      const counter = pickCounter(board, target)
+      const counter = pickCounter(text, board, target)
       if (!counter) throw new Error("Socrates has no unused counter-quote left for this board.")
 
       const cardId = freeId(board, "s")
@@ -93,7 +106,7 @@ export function createScriptedRunner(agent: Agent): SocraticRunner {
           {
             ref,
             action: "addCard",
-            args: [{ id: cardId, quote: republicText.quoteOf(counter.span), span: counter.span, x: spot.x, y: spot.y, tag: "counterexample", author: "socrates" }],
+            args: [{ id: cardId, quote: text.quoteOf(counter.span), span: counter.span, x: spot.x, y: spot.y, tag: "counterexample", author: "socrates" }],
           },
           { ref, action: "connect", args: [cardId, target.id, "contradicts", "socrates", edgeId] },
           { ref, action: "markTension", args: [tension] },

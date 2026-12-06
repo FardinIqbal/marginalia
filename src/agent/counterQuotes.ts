@@ -1,13 +1,16 @@
 import { republic } from "../books/republic"
 import { indexBook, type Locator } from "../domain/book"
 
-// Socrates argues from the Republic only, whichever book the reader has open.
+// The Republic's own counter-quotes, chosen by hand. Every other book gets lexical picks.
 export const republicText = indexBook(republic)
 
 export interface CounterQuote {
   span: Locator
-  keywords: string[]
   question: string
+}
+
+export interface CuratedQuote extends CounterQuote {
+  keywords: string[]
 }
 
 function spanOf(blockId: string, phrase: string): Locator {
@@ -16,13 +19,13 @@ function spanOf(blockId: string, phrase: string): Locator {
   return span
 }
 
-const entry = (blockId: string, phrase: string, keywords: string[], question: string): CounterQuote => ({
+const entry = (blockId: string, phrase: string, keywords: string[], question: string): CuratedQuote => ({
   span: spanOf(blockId, phrase),
   keywords,
   question,
 })
 
-export const counterQuotes: CounterQuote[] = [
+export const counterQuotes: CuratedQuote[] = [
   entry(
     "p043",
     "Then justice, according to your argument, is not only obedience to the interest of the stronger but the reverse?",

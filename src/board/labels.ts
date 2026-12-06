@@ -3,10 +3,19 @@ import type { Board, Card } from "../domain/model"
 
 export const TAG_LABELS = { claim: "Claim", assumption: "Assumption", counterexample: "Counterexample", refuted: "Refuted" } as const
 
+const dialogue = new WeakMap<BookText, boolean>()
+const hasDialogue = (text: BookText) => {
+  if (!dialogue.has(text)) dialogue.set(text, text.book.sections.some((section) => section.blocks.some((block) => "speaker" in block && block.speaker)))
+  return dialogue.get(text)!
+}
+
 export function sourceLine(card: Card, text: BookText) {
   const block = card.span && text.block(card.span.blockId)
   if (!block) return "Unsourced"
-  return `${block.speaker ?? "Narration"}, ${block.margin ?? text.sectionOf(block.id)?.title}`
+  const place = block.margin ?? text.sectionOf(block.id)?.title
+  if (block.speaker) return place ? `${block.speaker}, ${place}` : block.speaker
+  if (hasDialogue(text)) return place ? `Narration, ${place}` : "Narration"
+  return place ?? "Unsourced"
 }
 
 export function cardLabel(board: Board, id: string, text: BookText) {

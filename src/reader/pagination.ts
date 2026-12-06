@@ -10,7 +10,7 @@ export interface Pages {
   count: number
   columns: 1 | 2
   turn(by: 1 | -1): "moved" | "start" | "end"
-  show(el: Element): void
+  show(target: Element | Range): void
   firstVisible(): HTMLElement | null
 }
 
@@ -50,7 +50,7 @@ export function usePagination(
   )
 
   const pageOf = useCallback(
-    (target: Element) => {
+    (target: Element | Range) => {
       const el = viewportRef.current
       if (!el) return 0
       const left = target.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft
@@ -109,7 +109,7 @@ export function usePagination(
     },
     show(target) {
       if (layout === "paged") scrollTo(pageOf(target))
-      else target.scrollIntoView({ block: "center" })
+      else (target instanceof Range ? target.startContainer.parentElement : target)?.scrollIntoView({ block: "center" })
     },
     firstVisible() {
       const el = viewportRef.current

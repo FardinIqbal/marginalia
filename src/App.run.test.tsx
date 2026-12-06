@@ -57,4 +57,5 @@ test("the desk holds still while Socrates works, so one undo takes back his whol
 
   fireEvent.click(screen.getByRole("button", { name: "Undo" }))
   expect(saved()).toEqual(before)
-})
+  // The wait for Socrates's note alone may take 5 s on a loaded machine, so the test needs more than the default.
+}, 15_000)

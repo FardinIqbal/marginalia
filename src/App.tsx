@@ -6,7 +6,7 @@ import { useShortcut } from "@ui-sdk/react/shortcuts"
 import { Toggle } from "@ui-sdk/react/toggle"
 import { Toolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/react/toolbar"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { ChevronLeft, Eraser, FolderPlus, PanelRight, Redo2, Undo2, Volume2, VolumeX } from "lucide-react"
+import { ChevronLeft, Eraser, FolderPlus, Headphones, PanelRight, Pause, Play, Redo2, Undo2, Volume2, VolumeX } from "lucide-react"
 import { agent } from "./agent/bridge"
 import { pickRunner } from "./agent/pick"
 import type { SocraticRunner } from "./agent/runner"
@@ -24,13 +24,15 @@ import { indexBook, type Book, type BookId, type BookText } from "./domain/book"
 import { CARD_WIDTH, emptyBoard, RELATIONS, TAGS, type Board as BoardValue, type Relation, type Tag } from "./domain/model"
 import { parseBoard } from "./domain/validate"
 import { DataToggle } from "./dev/DataToggle"
+import { ExportMenu } from "./export/ExportMenu"
 import { datasetFromUrl, fixture } from "./dev/fixtures"
 import { Home } from "./library/Home"
 import { Toasts } from "./library/Toasts"
 import { leaveBook, routeHref, useRoute } from "./library/route"
 import { boardKey, loadBook, patchBook, percentAt, positionKey } from "./library/store"
 import { useObjectUrls } from "./library/useObjectUrls"
-import { Reader, type Pending } from "./reader/Reader"
+import { useReadAloud } from "./reader/readAloud"
+import { Reader, type Pending, type ReaderApi } from "./reader/Reader"
 import { SettingsPanel } from "./reader/SettingsPanel"
 import { applyTheme, readingStyle, useReadingSettings } from "./reader/settings"
 import { cueFor, play, setMuted } from "./sound/sound"
@@ -117,15 +119,23 @@ function ReadingDesk({ book, assetUrl }: Props) {
     [positionSlot, book.id, text],
   )
   const [reading, setReading] = useReadingSettings()
+  const reader = useRef<ReaderApi>(null)
+  const { aloud, controls: speech } = useReadAloud(book.language)
+  const listen = (on: boolean) => {
+    if (!speech) return
+    if (!on) return speech.pause()
+    if (aloud.status === "paused") return speech.resume()
+    const from = reader.current?.passagesFromHere()
+    if (from?.passages.length) speech.play(from.passages, from.offset)
+  }
   const [goTo, setGoTo] = useState<{ section: number } | null>(null)
   useEffect(() => applyTheme(reading.theme), [reading.theme])
 
   useEffect(() => {
-    if (!isRepublic) return
-    pickRunner(agent)
+    pickRunner(agent, text)
       .then(setRunner)
       .catch((error: unknown) => setNotice(`Socrates could not start: ${error instanceof Error ? error.message : String(error)}`))
-  }, [isRepublic])
+  }, [text])
   useEffect(() => {
     if (!usesFixture(book)) store(boardSlot, JSON.stringify(board))
   }, [board, book, boardSlot])
@@ -244,6 +254,13 @@ function ReadingDesk({ book, assetUrl }: Props) {
         <p className="bar-title">{text.book.title}</p>
 
         <div className="pill">
+          {speech && (
+            <Hint label={aloud.status === "playing" ? "Pause reading" : aloud.status === "paused" ? "Resume reading" : "Read aloud"}>
+              <Toggle className="pill-btn" aria-label="Read aloud" pressed={aloud.status === "playing"} onPressedChange={listen}>
+                {aloud.status === "playing" ? <Pause aria-hidden="true" /> : aloud.status === "paused" ? <Play aria-hidden="true" /> : <Headphones aria-hidden="true" />}
+              </Toggle>
+            </Hint>
+          )}
           <SettingsPanel settings={reading} onChange={setReading} />
           <Hint label={muted ? "Sound off" : "Sound on"}>
             <Toggle className="pill-btn" aria-label="Sound" pressed={!muted} onPressedChange={(on) => setMutedState(!on)}>
@@ -262,6 +279,9 @@ function ReadingDesk({ book, assetUrl }: Props) {
       >
         <ResizablePanel defaultSize={50} minSize={28} className="pane pane-reader">
           <Reader
+            ref={reader}
+            aloud={aloud}
+            onNavigate={speech?.stop}
             board={board}
             text={text}
             activeCard={activeCard}
@@ -316,6 +336,7 @@ function ReadingDesk({ book, assetUrl }: Props) {
                   <Eraser aria-hidden="true" />
                 </ToolbarButton>
               </Hint>
+              <ExportMenu text={text} board={board} />
             </Toolbar>
 
             <div className="pill pill-ink">
@@ -333,15 +354,7 @@ function ReadingDesk({ book, assetUrl }: Props) {
             </div>
 
             {/* The run is not returned: an agent's press would wait on it while the run's own agent.act waits behind that press. */}
-            <Hint
-              label={
-                !isRepublic
-                  ? "Socrates reads only the Republic for now"
-                  : runner?.name === "live"
-                    ? "Live Socrates: Claude Opus 5.5"
-                    : "Scripted Socrates: counter-quotes from the text"
-              }
-            >
+            <Hint label={runner?.name === "live" ? "Live Socrates: Claude Opus 5.5" : "Scripted Socrates: counter-quotes from the text"}>
               <Button className="pill-cta" onClick={() => void challenge()} onPointerDown={() => play("click")} disabled={!runner || thinking} focusableWhenDisabled aria-busy={thinking || undefined}>
                 <span className="key-swap">
                   <span data-visible={!thinking || undefined} aria-hidden={thinking || undefined}>Challenge my board</span>
