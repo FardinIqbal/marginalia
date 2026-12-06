@@ -153,7 +153,7 @@ body[data-dragging] {
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out);
   user-select: none;
 }
 
@@ -177,7 +177,7 @@ body[data-dragging] {
 
 .key:active:not(:disabled),
 .key[data-pressed] {
-  translate: 0 1px;
+  transform: scale(0.97);
 }
 
 .key:disabled,
@@ -617,19 +617,6 @@ mark[data-tension] {
   stroke: var(--foreground);
   stroke-width: 3;
   marker-end: url(#arrow-contradicts);
-}
-
-.edge[data-tension] {
-  animation: edge-pulse 0.5s ease-in-out 2 alternate;
-}
-
-@keyframes edge-pulse {
-  from {
-    stroke-width: 3;
-  }
-  to {
-    stroke-width: 5.5;
-  }
 }
 
 .edge-draft {
@@ -1174,8 +1161,8 @@ mark[data-tension] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .edge[data-tension] {
-    animation: none;
+  .key {
+    transition-property: background-color, color;
   }
 
   .lever-thumb {
