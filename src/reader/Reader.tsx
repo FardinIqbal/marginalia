@@ -227,8 +227,9 @@ export function Reader({
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target as HTMLElement
-      const outside = target !== document.body && !container.current?.contains(target)
-      if (outside || target.closest("input, textarea, [contenteditable], [role=dialog], [role=menu]")) return
+      // Page keys work from anywhere except where they already mean something: fields, popups and the desk.
+      if (target.closest("input, textarea, select, [contenteditable], [role=dialog], [role=menu], [role=listbox], [role=slider], [role=radiogroup], [role=toolbar], [role=tablist], .pane-board")) return
+      if (event.key === " " && target.closest("button, a, [role=button]")) return
       const forward = event.key === "ArrowRight" || event.key === "PageDown" || (event.key === " " && !event.shiftKey)
       const back = event.key === "ArrowLeft" || event.key === "PageUp" || (event.key === " " && event.shiftKey)
       if (!forward && !back) return

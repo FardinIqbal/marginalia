@@ -10,7 +10,7 @@ beforeEach(() => {
 
 const board = () => JSON.parse(localStorage.getItem("marginalia:board:v1") ?? "null")
 
-// Challenge stays disabled until a runner loads; on a busy machine that takes longer than waitFor's 1s default.
+// The runner loads, and its run drives the board through the agent bridge; on a busy machine either takes longer than the 1s default wait.
 const socratesReady = () =>
   waitFor(() => expect((screen.getByRole("button", { name: "Challenge my board" }) as HTMLButtonElement).disabled).toBe(false), { timeout: 5000 })
 
@@ -37,7 +37,7 @@ test("an agent can find and use every control on the desk", async () => {
   await socratesReady()
   const challenge = await agent.act({ steps: [{ ref: "Challenge my board", action: "press" }] })
   expect(challenge.ok, challenge.error?.message).toBe(true)
-  await screen.findByRole("complementary", { name: "Socrates asks" })
+  await screen.findByRole("complementary", { name: "Socrates asks" }, { timeout: 5000 })
   expect(Object.keys(board().cards)).toContain("s1")
   expect(within(document.querySelector<HTMLElement>(".pane-board")!).getByRole("status").textContent).toMatch(/^Socrates asks: \S/)
   await waitFor(() => expect(screen.getByRole("button", { name: "Challenge my board" }).hasAttribute("aria-busy")).toBe(false))
@@ -53,7 +53,7 @@ test("Socrates' note folds out of the way and opens again", async () => {
   await socratesReady()
   const challenge = await agent.act({ steps: [{ ref: "Challenge my board", action: "press" }] })
   expect(challenge.ok, challenge.error?.message).toBe(true)
-  const slip = await screen.findByRole("complementary", { name: "Socrates asks" })
+  const slip = await screen.findByRole("complementary", { name: "Socrates asks" }, { timeout: 5000 })
   const question = board().tension!.question
   expect(within(slip).getByText(question)).toBeTruthy()
 

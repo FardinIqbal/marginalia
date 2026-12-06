@@ -58,6 +58,7 @@
   padding: 16px;
   background: var(--background);
   border: 1px solid var(--border);
+  border-radius: 16px;
   box-shadow: var(--shadow-md);
   color: var(--foreground);
   font-family: var(--sans);
@@ -78,11 +79,7 @@
 
 .read-title {
   margin: 0;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
-  font: 700 0.625rem/1.2 var(--sans);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font: 600 0.9375rem/1.2 var(--sans);
 }
 
 .read-row {
@@ -97,9 +94,7 @@
 
 .read-label {
   color: var(--muted-foreground);
-  font: 600 0.625rem/1.2 var(--sans);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font: 500 0.75rem/1.2 var(--sans);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -110,8 +105,9 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  padding: 2px;
-  border: 1px solid var(--control);
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--foreground) 6%, var(--background));
 }
 
 .read-choice[data-faces] {
@@ -125,7 +121,9 @@
   left: var(--segmented-control-indicator-left);
   width: var(--segmented-control-indicator-width);
   height: var(--segmented-control-indicator-height);
-  background: var(--foreground);
+  border-radius: 999px;
+  background: var(--background);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--border);
   transition-property: left, width;
   transition-duration: 200ms;
   transition-timing-function: var(--ease-out);
@@ -140,14 +138,13 @@
 }
 
 .read-option {
-  height: 32px;
+  height: 30px;
   padding: 0 8px;
   border: 0;
+  border-radius: 999px;
   background: none;
   color: var(--muted-foreground);
-  font: 600 0.6875rem/1 var(--sans);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font: 500 0.8125rem/1 var(--sans);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
@@ -164,7 +161,7 @@
 }
 
 .read-option[data-checked] {
-  color: var(--background);
+  color: var(--foreground);
 }
 
 .read-option:active {
@@ -179,7 +176,7 @@
 }
 
 .key.read-step {
-  height: 36px;
+  height: 34px;
   padding: 0;
   font-family: var(--serif);
   font-weight: 500;
@@ -217,11 +214,11 @@
 
 .read-switch {
   position: relative;
-  width: 34px;
-  height: 18px;
+  width: 40px;
+  height: 24px;
   padding: 0;
   border: 1px solid var(--control);
-  border-radius: 0;
+  border-radius: 999px;
   background: var(--background);
   cursor: pointer;
   transition: background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out);
@@ -240,8 +237,9 @@
   position: absolute;
   top: 3px;
   inset-inline-start: 3px;
-  width: 10px;
-  height: 10px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
   background: var(--foreground);
   transition: translate 160ms var(--ease-out), background-color 150ms ease;
 }

@@ -52,7 +52,7 @@ test("the desk holds still while Socrates works, so one undo takes back his whol
   expect(within(document.querySelector<HTMLElement>(".pane-board")!).getByRole("status").textContent).toBe("Socrates is at the desk. Wait for his question.")
 
   release()
-  await screen.findByRole("complementary", { name: "Socrates asks" })
+  await screen.findByRole("complementary", { name: "Socrates asks" }, { timeout: 5000 })
   await waitFor(() => expect(document.querySelector(".pane-board")!.hasAttribute("aria-busy")).toBe(false))
 
   fireEvent.click(screen.getByRole("button", { name: "Undo" }))
