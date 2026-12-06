@@ -110,6 +110,11 @@
   cursor: default;
 }
 
+.pill-cta[aria-disabled="true"]:not([aria-busy="true"]) {
+  background: color-mix(in oklch, var(--foreground) 9%, var(--background));
+  color: var(--muted-foreground);
+}
+
 .pill-cta[aria-busy="true"] {
   cursor: progress;
 }

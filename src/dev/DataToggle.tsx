@@ -6,7 +6,7 @@ export function DataToggle({ current }: { current: Dataset }) {
   return (
     <nav className="dev-data-toggle" aria-label="Dev data set">
       {DATASETS.map((dataset) => (
-        <a key={dataset} href={dataset === "demo" ? "?" : `?data=${dataset}`} aria-current={dataset === current ? "page" : undefined}>
+        <a key={dataset} href={`${dataset === "demo" ? "?" : `?data=${dataset}`}${window.location.hash}`} aria-current={dataset === current ? "page" : undefined}>
           {LABELS[dataset]}
         </a>
       ))}

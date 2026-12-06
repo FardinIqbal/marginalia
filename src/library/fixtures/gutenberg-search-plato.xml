@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opds="http://opds-spec.org/2010/catalog" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:relevance="http://a9.com/-/opensearch/extensions/relevance/1.0/">
+<id>http://www.gutenberg.org/ebooks/search.opds/?query=plato</id>
+<updated>2026-12-06T19:09:11Z</updated>
+<title>Books: plato</title>
+<subtitle>Free eBooks since 1971.</subtitle>
+<author>
+<name>Project Gutenberg</name>
+<uri>https://www.gutenberg.org</uri>
+<email>webmaster@gutenberg.org</email>
+</author>
+<icon>https://www.gutenberg.org/gutenberg/favicon.ico</icon>
+<link rel="search" type="application/opensearchdescription+xml" title="Project Gutenberg Catalog Search" href="https://www.gutenberg.org/catalog/osd-books.xml"/>
+<link rel="self" title="This Page" type="application/atom+xml;profile=opds-catalog" href="/ebooks/search.opds/?query=plato"/>
+<link rel="alternate" type="text/html" title="HTML Page" href="/ebooks/search/?query=plato"/>
+<link rel="start" title="Start Page" type="application/atom+xml;profile=opds-catalog" href="/ebooks.opds/"/>
+<link rel="next" title="Next Page" type="application/atom+xml;profile=opds-catalog" href="/ebooks/search.opds/?query=plato&amp;start_index=26"/>
+<opensearch:itemsPerPage>25</opensearch:itemsPerPage>
+<opensearch:startIndex>1</opensearch:startIndex>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/authors/search.opds/?query=plato</id>
+<title>Authors</title>
+<content type="text">5 author names match your search.</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/authors/search.opds/?query=plato"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/subjects/search.opds/?query=plato</id>
+<title>Subjects</title>
+<content type="text">12 subject headings match your search.</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/subjects/search.opds/?query=plato"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1497.opds</id>
+<title>The Republic</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1497.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1600.opds</id>
+<title>Symposium</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1600.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1656.opds</id>
+<title>Apology</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1656.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1636.opds</id>
+<title>Phaedrus</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1636.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1658.opds</id>
+<title>Phaedo</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1658.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1672.opds</id>
+<title>Gorgias</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1672.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/55201.opds</id>
+<title>The Republic of Plato</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/55201.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1642.opds</id>
+<title>Euthyphro</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1642.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1572.opds</id>
+<title>Timaeus</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1572.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1726.opds</id>
+<title>Theaetetus</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1726.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1750.opds</id>
+<title>Laws</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1750.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1643.opds</id>
+<title>Meno</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1643.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1591.opds</id>
+<title>Protagoras</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1591.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1657.opds</id>
+<title>Crito</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1657.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/5428.opds</id>
+<title>A Defence of Poetry and Other Essays</title>
+<content type="text">Percy Bysshe Shelley</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/5428.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1666.opds</id>
+<title>The Golden Asse</title>
+<content type="text">Apuleius</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1666.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/150.opds</id>
+<title>The Republic</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/150.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1571.opds</id>
+<title>Critias</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1571.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1635.opds</id>
+<title>Ion</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1635.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/13726.opds</id>
+<title>Apology, Crito, and Phaedo of Socrates</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/13726.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/12758.opds</id>
+<title>Library of the World's Best Mystery and Detective Stories</title>
+<content type="text">2656 downloads</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/12758.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1735.opds</id>
+<title>Sophist</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1735.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1616.opds</id>
+<title>Cratylus</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1616.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1738.opds</id>
+<title>Statesman</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1738.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+<entry>
+<updated>2026-12-06T19:09:11Z</updated>
+<id>https://www.gutenberg.org/ebooks/1584.opds</id>
+<title>Laches</title>
+<content type="text">Plato</content>
+<link type="application/atom+xml;profile=opds-catalog" rel="subsection" href="/ebooks/1584.opds"/>
+<link type="image/png" rel="http://opds-spec.org/image/thumbnail" href="data:,"/>
+</entry>
+</feed>

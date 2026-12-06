@@ -5,8 +5,8 @@ import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } fro
 import { useShortcut } from "@ui-sdk/react/shortcuts"
 import { Toggle } from "@ui-sdk/react/toggle"
 import { Toolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/react/toolbar"
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Eraser, FolderPlus, PanelRight, Redo2, Undo2, Volume2, VolumeX } from "lucide-react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { ChevronLeft, Eraser, FolderPlus, PanelRight, Redo2, Undo2, Volume2, VolumeX } from "lucide-react"
 import { agent } from "./agent/bridge"
 import { pickRunner } from "./agent/pick"
 import type { SocraticRunner } from "./agent/runner"
@@ -18,28 +18,32 @@ import { scrollBehavior, useMediaQuery } from "./motion"
 import { TAG_LABELS } from "./board/labels"
 import { freeSpot } from "./board/geometry"
 import { useHistory } from "./board/useHistory"
-import { republic } from "./books/republic"
+import { republic, REPUBLIC_ID } from "./books/republic"
 import { apply } from "./domain/apply"
-import { indexBook } from "./domain/book"
+import { indexBook, type Book, type BookId, type BookText } from "./domain/book"
 import { CARD_WIDTH, emptyBoard, RELATIONS, TAGS, type Board as BoardValue, type Relation, type Tag } from "./domain/model"
 import { parseBoard } from "./domain/validate"
 import { DataToggle } from "./dev/DataToggle"
 import { datasetFromUrl, fixture } from "./dev/fixtures"
+import { Home } from "./library/Home"
+import { Toasts } from "./library/Toasts"
+import { leaveBook, routeHref, useRoute } from "./library/route"
+import { boardKey, loadBook, patchBook, percentAt, positionKey } from "./library/store"
+import { useObjectUrls } from "./library/useObjectUrls"
 import { Reader, type Pending } from "./reader/Reader"
 import { SettingsPanel } from "./reader/SettingsPanel"
 import { applyTheme, readingStyle, useReadingSettings } from "./reader/settings"
 import { cueFor, play, setMuted } from "./sound/sound"
 
-const STORAGE = "marginalia:board:v1"
-const text = indexBook(republic)
-const thesis = text.locate("justice is nothing else than the interest of the stronger")!
-const premise = text.locate("the different forms of government make laws democratical, aristocratical, tyrannical, with a view to their several interests")!
-
-const starter = [
-  { type: "addCard" as const, card: { quote: text.quoteOf(thesis), span: thesis, x: 520, y: 140 } },
-  { type: "addCard" as const, card: { quote: text.quoteOf(premise), span: premise, x: 120, y: 380, tag: "assumption" as const } },
-  { type: "connect" as const, from: "c2", to: "c1", relation: "supports" as const },
-].reduce(apply, emptyBoard)
+function starterBoard(text: BookText): BoardValue {
+  const thesis = text.locate("justice is nothing else than the interest of the stronger")!
+  const premise = text.locate("the different forms of government make laws democratical, aristocratical, tyrannical, with a view to their several interests")!
+  return [
+    { type: "addCard" as const, card: { quote: text.quoteOf(thesis), span: thesis, x: 520, y: 140 } },
+    { type: "addCard" as const, card: { quote: text.quoteOf(premise), span: premise, x: 120, y: 380, tag: "assumption" as const } },
+    { type: "connect" as const, from: "c2", to: "c1", relation: "supports" as const },
+  ].reduce(apply, emptyBoard)
+}
 
 function stored(key: string) {
   try {
@@ -57,23 +61,36 @@ function store(key: string, value: string) {
   }
 }
 
+// IndexedDB can be missing or full too: the book still reads, the library just doesn't hear about it.
+const quietly = (work: Promise<unknown>) => void work.catch(() => {})
+
 const dataset = datasetFromUrl()
 
-function loadBoard(): BoardValue {
-  if (dataset !== "demo") return fixture(dataset, text)
+// The dev data sets are cards on the Republic; every other book keeps its own saved board.
+const usesFixture = (book: Book) => book.id === REPUBLIC_ID && dataset !== "demo"
+
+function loadBoard(book: Book, text: BookText): BoardValue {
+  if (book.id === REPUBLIC_ID && dataset !== "demo") return fixture(dataset, text)
+  const fresh = () => (book.id === REPUBLIC_ID ? starterBoard(text) : emptyBoard)
   try {
-    const saved = stored(STORAGE)
-    return (saved && parseBoard(JSON.parse(saved), text)) || starter
+    const saved = stored(boardKey(book.id))
+    return (saved && parseBoard(JSON.parse(saved), text)) || fresh()
   } catch {
-    return starter
+    return fresh()
   }
 }
 
-const initial = loadBoard()
-const POSITION = `marginalia:position:${republic.id}`
 const DESK = "marginalia:desk"
 
-export function App() {
+type Props = { book: Book; assetUrl?: (asset: string) => string | undefined }
+
+function ReadingDesk({ book, assetUrl }: Props) {
+  const text = useMemo(() => indexBook(book), [book])
+  const [initial] = useState(() => loadBoard(book, text))
+  const isRepublic = book.id === REPUBLIC_ID
+  const positionSlot = positionKey(book.id)
+  const boardSlot = boardKey(book.id)
+
   const api = useRef<BoardApi>(null)
   const history = useHistory(initial, api)
   const board = history.board
@@ -91,20 +108,27 @@ export function App() {
   const [desk] = useState(createResizableController)
   // A board with cards opens on the desk; an empty one opens on the book.
   const [deskOpen, setDeskOpen] = useState(() => (stored(DESK) ?? (initial.order.length ? "open" : "closed")) === "open")
-  const startAt = useState(() => stored(POSITION))[0]
-  const savePosition = useCallback((blockId: string) => store(POSITION, blockId), [])
+  const startAt = useState(() => stored(positionSlot))[0]
+  const savePosition = useCallback(
+    (blockId: string) => {
+      store(positionSlot, blockId)
+      quietly(patchBook(book.id, { progress: { blockId, percent: percentAt(text, blockId) } }))
+    },
+    [positionSlot, book.id, text],
+  )
   const [reading, setReading] = useReadingSettings()
   const [goTo, setGoTo] = useState<{ section: number } | null>(null)
   useEffect(() => applyTheme(reading.theme), [reading.theme])
 
   useEffect(() => {
+    if (!isRepublic) return
     pickRunner(agent)
       .then(setRunner)
       .catch((error: unknown) => setNotice(`Socrates could not start: ${error instanceof Error ? error.message : String(error)}`))
-  }, [])
+  }, [isRepublic])
   useEffect(() => {
-    if (dataset === "demo") store(STORAGE, JSON.stringify(board))
-  }, [board])
+    if (!usesFixture(book)) store(boardSlot, JSON.stringify(board))
+  }, [board, book, boardSlot])
   useLayoutEffect(() => {
     if (!deskOpen) desk.collapse("desk")
     // Only the first layout follows the saved state; after that the panel itself is the truth.
@@ -204,7 +228,12 @@ export function App() {
     <div className="desk">
       <header className="bar">
         <Toolbar aria-label="Book tools" className="pill">
-          <Contents sections={text.book.sections} current={text.sectionOf(stored(POSITION) ?? "")?.id} onPick={(section) => setGoTo({ section })} />
+          <Hint label="Library">
+            <ToolbarButton className="pill-btn" aria-label="Library" onClick={leaveBook}>
+              <ChevronLeft aria-hidden="true" />
+            </ToolbarButton>
+          </Hint>
+          <Contents sections={text.book.sections} current={text.sectionOf(stored(positionSlot) ?? "")?.id} onPick={(section) => setGoTo({ section })} />
           <Hint label={deskOpen ? "Close desk" : "Open desk"}>
             <ToolbarButton className="pill-btn" aria-label="Desk" aria-expanded={deskOpen} aria-controls="desk" onClick={toggleDesk}>
               <PanelRight aria-hidden="true" />
@@ -239,6 +268,7 @@ export function App() {
             layout={reading.layout}
             style={readingStyle(reading)}
             relayoutKey={JSON.stringify(reading)}
+            assetUrl={assetUrl}
             goTo={goTo}
             startAt={startAt}
             onPosition={savePosition}
@@ -303,7 +333,15 @@ export function App() {
             </div>
 
             {/* The run is not returned: an agent's press would wait on it while the run's own agent.act waits behind that press. */}
-            <Hint label={runner?.name === "live" ? "Live Socrates: Claude Opus 5.5" : "Scripted Socrates: counter-quotes from the text"}>
+            <Hint
+              label={
+                !isRepublic
+                  ? "Socrates reads only the Republic for now"
+                  : runner?.name === "live"
+                    ? "Live Socrates: Claude Opus 5.5"
+                    : "Scripted Socrates: counter-quotes from the text"
+              }
+            >
               <Button className="pill-cta" onClick={() => void challenge()} onPointerDown={() => play("click")} disabled={!runner || thinking} focusableWhenDisabled aria-busy={thinking || undefined}>
                 <span className="key-swap">
                   <span data-visible={!thinking || undefined} aria-hidden={thinking || undefined}>Challenge my board</span>
@@ -462,8 +500,51 @@ export function App() {
           }}
         </MenuContent>
       </Menu>
-      {import.meta.env.DEV && <DataToggle current={dataset} />}
+      {import.meta.env.DEV && isRepublic && <DataToggle current={dataset} />}
     </div>
+  )
+}
+
+const NO_ASSETS = new Map<string, Blob>()
+type Loaded = { book: Book; assets: Map<string, Blob> }
+
+function BookRoute({ id }: { id: BookId }) {
+  const [loaded, setLoaded] = useState<Loaded | "missing" | null>(() => (id === REPUBLIC_ID ? { book: republic, assets: NO_ASSETS } : null))
+  useEffect(() => {
+    if (loaded) return
+    let live = true
+    loadBook(id)
+      .then((found) => live && setLoaded(found ?? "missing"))
+      .catch(() => live && setLoaded("missing"))
+    return () => {
+      live = false
+    }
+  }, [id, loaded])
+  useEffect(() => quietly(patchBook(id, { openedAt: Date.now() })), [id])
+  const urls = useObjectUrls(loaded && loaded !== "missing" ? loaded.assets : NO_ASSETS)
+
+  if (loaded === "missing") {
+    return (
+      <main className="missing">
+        <h1 className="missing-title">This book isn’t in your library</h1>
+        <p className="missing-text">It may have been removed on this device.</p>
+        <Button className="pill-cta" render={<a href={routeHref({ view: "library", section: "home" })} />}>
+          Go to library
+        </Button>
+      </main>
+    )
+  }
+  if (!loaded) return <div className="desk" aria-busy="true" />
+  return <ReadingDesk book={loaded.book} assetUrl={(asset) => urls.get(asset)} />
+}
+
+export function App() {
+  const route = useRoute()
+  return (
+    <>
+      {route.view === "read" ? <BookRoute key={route.bookId} id={route.bookId} /> : <Home section={route.section} />}
+      <Toasts />
+    </>
   )
 }
 

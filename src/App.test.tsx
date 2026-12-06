@@ -3,7 +3,10 @@ import { beforeEach, expect, test } from "vitest"
 import { App } from "./App"
 import { agent } from "./agent/bridge"
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  window.location.hash = "#/read/republic-1"
+})
 
 const board = () => JSON.parse(localStorage.getItem("marginalia:board:v1") ?? "null")
 
@@ -36,7 +39,7 @@ test("an agent can find and use every control on the desk", async () => {
   expect(challenge.ok, challenge.error?.message).toBe(true)
   await screen.findByRole("complementary", { name: "Socrates asks" })
   expect(Object.keys(board().cards)).toContain("s1")
-  expect(screen.getByRole("status").textContent).toMatch(/^Socrates asks: \S/)
+  expect(within(document.querySelector<HTMLElement>(".pane-board")!).getByRole("status").textContent).toMatch(/^Socrates asks: \S/)
   await waitFor(() => expect(screen.getByRole("button", { name: "Challenge my board" }).hasAttribute("aria-busy")).toBe(false))
 
   const undo = await agent.act({ steps: [{ ref: "Desk keys", action: "press", args: ["Undo"] }] })

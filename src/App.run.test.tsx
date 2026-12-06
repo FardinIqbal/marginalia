@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, expect, test, vi } from "vitest"
 import type { Agent } from "./agent/bridge"
 import type { SocraticRunner } from "./agent/runner"
@@ -29,7 +29,10 @@ vi.mock("./agent/pick", () => ({
 const { App } = await import("./App")
 const saved = () => JSON.parse(localStorage.getItem("marginalia:board:v1")!)
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  window.location.hash = "#/read/republic-1"
+})
 
 test("the desk holds still while Socrates works, so one undo takes back his whole move", async () => {
   render(<App />)
@@ -46,7 +49,7 @@ test("the desk holds still while Socrates works, so one undo takes back his whol
   fireEvent.keyDown(c2, { key: "t" })
   expect(Object.keys(saved().cards)).toContain("s1")
   expect(saved().cards.c2.tag).toBe("assumption")
-  expect(screen.getByRole("status").textContent).toBe("Socrates is at the desk. Wait for his question.")
+  expect(within(document.querySelector<HTMLElement>(".pane-board")!).getByRole("status").textContent).toBe("Socrates is at the desk. Wait for his question.")
 
   release()
   await screen.findByRole("complementary", { name: "Socrates asks" })
