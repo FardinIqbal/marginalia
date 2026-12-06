@@ -59,12 +59,15 @@
   width: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Lines fade under the chrome instead of being cut off at a hard edge. */
+  mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent);
 }
 
 .reader[data-layout="scrolled"] .reader-flow {
+  box-sizing: content-box;
   max-width: var(--read-measure);
   margin: 0 auto;
-  padding: 48px 24px 96px;
+  padding: 48px clamp(18px, 6%, 64px) 96px;
 }
 
 .measure-probe {
@@ -265,9 +268,50 @@ h4.block {
   }
 }
 
-.section-next {
-  display: block;
-  margin: 2em auto 0;
+.reader[data-layout="scrolled"] {
+  timeline-scope: --reading;
+}
+
+.reader[data-layout="scrolled"] .reader-viewport {
+  scroll-timeline: --reading block;
+}
+
+/* Laying out a whole book at once is slow, so sections off screen skip layout until they near the viewport.
+   Per section, not per block: the browser checks each of these every frame, and a long book has ten thousand blocks. */
+.reader-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--estimate, 40em);
+}
+
+.reader-section[data-pending] {
+  min-height: var(--estimate, 40em);
+}
+
+.reader-section + .reader-section {
+  margin-top: 3em;
+}
+
+.reader-progress {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: color-mix(in oklch, var(--foreground) 35%, transparent);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .reader-progress {
+    animation: reading-progress linear both;
+    animation-timeline: --reading;
+  }
+}
+
+@keyframes reading-progress {
+  to {
+    transform: scaleX(1);
+  }
 }
 
 .reader-foot {

@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { afterEach, describe, expect, test, vi } from "vitest"
-import { applyTheme, DEFAULT_SETTINGS, THEME_COLOR, parseSettings, readingStyle, STORAGE_KEY, useReadingSettings, type ReadingSettings } from "./settings"
+import { applyTheme, DEFAULT_SETTINGS, loadSettings, THEME_COLOR, parseSettings, readingStyle, STORAGE_KEY, useReadingSettings, type ReadingSettings } from "./settings"
 
 // Vitest empties CSS modules, ?raw included, so the stylesheets are read from disk.
 const sibling = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url).href), "utf8")
@@ -200,4 +200,14 @@ describe("themes", () => {
   test.each(Object.keys(themes).flatMap((name) => PAIRS.map(([fg, bg, min]) => [name, fg, bg, min] as const)))("%s: %s on %s reaches %s:1", (name, fg, bg, min) => {
     expect(contrast(themes[name][fg], themes[name][bg])).toBeGreaterThanOrEqual(min)
   })
+})
+
+test("scroll is the default, and settings saved before it keep everything but the old default layout", () => {
+  localStorage.clear()
+  expect(loadSettings().layout).toBe("scrolled")
+  localStorage.setItem("marginalia:reading:v1", JSON.stringify({ ...DEFAULT_SETTINGS, theme: "sepia", size: 22, layout: "paged" }))
+  expect(loadSettings()).toEqual({ ...DEFAULT_SETTINGS, theme: "sepia", size: 22, layout: "scrolled" })
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...DEFAULT_SETTINGS, layout: "paged" }))
+  expect(loadSettings().layout).toBe("paged")
+  localStorage.clear()
 })

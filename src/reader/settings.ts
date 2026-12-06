@@ -32,8 +32,8 @@ export const THEMES = {
 } as const satisfies Record<string, Option>
 
 export const LAYOUTS = {
-  paged: { label: "Pages" },
   scrolled: { label: "Scroll" },
+  paged: { label: "Pages" },
 } as const satisfies Record<string, Option>
 
 const JUSTIFY = {
@@ -60,7 +60,7 @@ export const DEFAULT_SETTINGS: ReadingSettings = {
   measure: "medium",
   justify: true,
   theme: "light",
-  layout: "paged",
+  layout: "scrolled",
 }
 
 const oneOf = <K extends string>(table: Record<K, unknown>, value: unknown, fallback: K): K =>
@@ -82,12 +82,18 @@ export function parseSettings(value: unknown): ReadingSettings {
   }
 }
 
-export const STORAGE_KEY = "marginalia:reading:v1"
+export const STORAGE_KEY = "marginalia:reading:v2"
+// v1 saved every setting on first load, so its layout records the old default, not a choice.
+const V1_KEY = "marginalia:reading:v1"
 
-function loadSettings(): ReadingSettings {
+export function loadSettings(): ReadingSettings {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
-    return parseSettings(stored === null ? null : JSON.parse(stored))
+    if (stored !== null) return parseSettings(JSON.parse(stored))
+    const old = localStorage.getItem(V1_KEY)
+    if (old === null) return DEFAULT_SETTINGS
+    const { layout: _layout, ...kept } = JSON.parse(old) ?? {}
+    return parseSettings(kept)
   } catch {
     return DEFAULT_SETTINGS
   }

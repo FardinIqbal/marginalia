@@ -125,7 +125,7 @@ describe("read aloud", () => {
 })
 
 describe("read aloud in the reader", () => {
-  test("highlights each block as it is read, pauses, and stops when the reader turns the page", async () => {
+  test("highlights each block as it is read, pauses, and stops when the reader moves on", async () => {
     localStorage.clear()
     window.location.hash = "#/read/republic-1"
     const { App } = await import("../App")
@@ -150,7 +150,7 @@ describe("read aloud in the reader", () => {
     expect(reading()).toEqual([`${blocks[2].id} playing`])
 
     const spoken = synth.spoken.length
-    fireEvent.keyDown(document.body, { key: "ArrowRight" })
+    fireEvent.keyDown(document.body, { key: "PageDown" })
     expect(reading()).toEqual([])
     expect(synth.speaking).toBeNull()
     expect(synth.spoken).toHaveLength(spoken)

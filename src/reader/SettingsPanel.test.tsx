@@ -47,7 +47,7 @@ describe("each control sends its patch", () => {
     ["Line length", "Narrow", { measure: "narrow" }],
     ["Theme", "Sepia", { theme: "sepia" }],
     ["Theme", "Dark", { theme: "dark" }],
-    ["Layout", "Scroll", { layout: "scrolled" }],
+    ["Layout", "Pages", { layout: "paged" }],
   ] as const)("%s: %s", async (group, option, patch) => {
     const { onChange, user, panel } = await openPanel()
     const radio = within(within(panel).getByRole("radiogroup", { name: group })).getByRole("radio", { name: option })
@@ -65,10 +65,10 @@ describe("each control sends its patch", () => {
     expect(checked).toEqual(["Sans", "Loose", "Wide", "Sepia", "Scroll"])
   })
 
-  test("Layout: Pages", async () => {
-    const { onChange, user, panel } = await openPanel({ ...DEFAULT_SETTINGS, layout: "scrolled" })
-    await user.click(within(panel).getByRole("radio", { name: "Pages" }))
-    expect(onChange).toHaveBeenLastCalledWith({ layout: "paged" })
+  test("Layout: Scroll", async () => {
+    const { onChange, user, panel } = await openPanel({ ...DEFAULT_SETTINGS, layout: "paged" })
+    await user.click(within(panel).getByRole("radio", { name: "Scroll" }))
+    expect(onChange).toHaveBeenLastCalledWith({ layout: "scrolled" })
   })
 
   test("Justify: Space turns it off and on", async () => {
@@ -139,7 +139,7 @@ test("an agent can find and change every setting", async () => {
       { ref: "Line length", action: "setValue", args: ["narrow"] },
       { ref: "Justify", action: "setChecked", args: [false] },
       { ref: "Theme", action: "setValue", args: ["dark"] },
-      { ref: "Layout", action: "setValue", args: ["scrolled"] },
+      { ref: "Layout", action: "setValue", args: ["paged"] },
     ],
   })
   expect(result.ok, result.error?.message).toBe(true)
@@ -150,6 +150,6 @@ test("an agent can find and change every setting", async () => {
     measure: "narrow",
     justify: false,
     theme: "dark",
-    layout: "scrolled",
+    layout: "paged",
   })
 })

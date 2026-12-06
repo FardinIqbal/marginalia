@@ -3,6 +3,7 @@ import { Button } from "@ui-sdk/react/button"
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle } from "@ui-sdk/react/popover"
 import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts"
 import {
+  memo,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -16,15 +17,16 @@ import {
   type Ref,
   type WheelEvent as ReactWheelEvent,
 } from "react"
-import type { Block, BookText, Locator, Run, TextBlock } from "../domain/book"
+import type { Block, BookText, Locator, Run, Section, TextBlock } from "../domain/book"
 import type { Board } from "../domain/model"
-import { usePagination, type Layout, type Pages, type Target } from "./pagination"
+import { scrollBehavior } from "../motion"
+import { scrollToward, usePagination, type Layout, type Pages, type Target } from "./pagination"
 import type { Aloud, Passage } from "./readAloud"
 import "./reader.css"
 
 export type Pending = { span: Locator; quote: string; range: Range }
 
-type Mark = { id: string; start: number; end: number }
+type Mark = { id: string; start: number; end: number; socratic: boolean }
 
 export type ReaderApi = {
   /** The text from the top of the page onward, with the offset of the first word on the page. */
@@ -127,6 +129,160 @@ function pieces(block: TextBlock, marks: Mark[]) {
 
 const HEADINGS = { 1: "h2", 2: "h3", 3: "h4" } as const
 
+// Safari has no requestIdleCallback.
+const idle = (run: () => void): number => (window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 500 }) : window.setTimeout(run, 50))
+const cancelIdle = (id: number) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : window.clearTimeout(id))
+
+// A rough height for a section that hasn't been laid out yet, so the scrollbar and progress start close to true.
+function sectionEstimate(section: Section) {
+  let lines = 0
+  for (const block of section.blocks) lines += block.kind === "text" ? Math.ceil(block.text.length / 64) + 0.5 : 12
+  return `${Math.round(lines * 1.65)}em`
+}
+
+type BlockViewProps = {
+  block: Block
+  marks: Mark[] | undefined
+  activeCard: string | null
+  tensionCard: string | null
+  tensionBlock: boolean
+  reading: Aloud["status"] | undefined
+  src: string | undefined
+  onMarkPress: (cardId: string) => void
+}
+
+// A scrolled reader renders every block in the book, so each one re-renders only when what it shows changes.
+const BlockView = memo(function BlockView({ block, marks, activeCard, tensionCard, tensionBlock, reading, src, onMarkPress }: BlockViewProps) {
+  if (block.kind === "image") {
+    return src ? (
+      <figure className="block block-image" data-block={block.id}>
+        <img src={src} alt={block.alt} />
+      </figure>
+    ) : null
+  }
+  const Tag = block.role === "heading" ? HEADINGS[block.level ?? 1] : block.role === "quote" ? "blockquote" : "p"
+  return (
+    <Tag className="block" data-block={block.id} data-role={block.role} data-speaker={block.speaker} data-tension={tensionBlock ? "" : undefined} data-reading={reading}>
+      {block.margin && (
+        <span className="margin-ref" aria-label={`Stephanus ${block.margin}`}>
+          {block.margin}
+        </span>
+      )}
+      {block.speaker && <span className="speaker">{block.speaker}</span>}
+      <span className="block-text" data-block-text={block.id}>
+        {pieces(block, marks ?? []).map((piece) => {
+          let node: ReactNode = block.text.slice(piece.start, piece.end)
+          if (piece.run?.em) node = <em>{node}</em>
+          if (piece.run?.strong) node = <strong>{node}</strong>
+          if (!piece.cards.length) return <span key={piece.start}>{node}</span>
+          const socratic = marks?.some((m) => m.socratic && piece.cards.includes(m.id))
+          return (
+            <mark
+              key={piece.start}
+              data-cards={piece.cards.join(" ")}
+              data-author={socratic ? "socrates" : "reader"}
+              data-active={activeCard && piece.cards.includes(activeCard) ? "" : undefined}
+              data-tension={tensionCard && piece.cards.includes(tensionCard) ? "" : undefined}
+              onClick={(e) => {
+                if (!window.getSelection()?.isCollapsed) return
+                e.stopPropagation()
+                onMarkPress(piece.cards[0])
+              }}
+            >
+              {node}
+            </mark>
+          )
+        })}
+      </span>
+    </Tag>
+  )
+}, sameBlockView)
+
+type MarkProps = {
+  marks: Map<string, Mark[]>
+  activeCard: string | null
+  activeBlock: string | null
+  tensionCard: string | null
+  tensionBlock: string | null
+  readingId: string | null
+  readingStatus: Aloud["status"] | undefined
+  assetUrl: ((asset: string) => string | undefined) | undefined
+  onMarkPress: (cardId: string) => void
+}
+
+type SectionViewProps = MarkProps & { section: Section; wrap: boolean; pending: boolean }
+
+function SectionBlocks({ section, marks, activeCard, tensionCard, tensionBlock, readingId, readingStatus, assetUrl, onMarkPress }: SectionViewProps) {
+  return section.blocks.map((block) => {
+    const list = marks.get(block.id)
+    const has = (id: string | null) => (id && list?.some((m) => m.id === id) ? id : null)
+    return (
+      <BlockView
+        key={block.id}
+        block={block}
+        marks={list}
+        activeCard={has(activeCard)}
+        tensionCard={has(tensionCard)}
+        tensionBlock={tensionBlock === block.id}
+        reading={readingId === block.id ? readingStatus : undefined}
+        src={block.kind === "image" ? assetUrl?.(block.asset) : undefined}
+        onMarkPress={onMarkPress}
+      />
+    )
+  })
+}
+
+// A section not mounted yet holds its estimated height, so mounting it later doesn't move the text on screen.
+const SectionView = memo(function SectionView(props: SectionViewProps) {
+  if (!props.wrap) return <SectionBlocks {...props} />
+  return (
+    <section className="reader-section" data-section={props.section.id} data-pending={props.pending || undefined} style={{ "--estimate": sectionEstimate(props.section) } as CSSProperties}>
+      {!props.pending && <SectionBlocks {...props} />}
+    </section>
+  )
+}, sameSectionView)
+
+const blockIds = new WeakMap<Section, Set<string>>()
+const holds = (section: Section, id: string | null) => {
+  if (!id) return false
+  if (!blockIds.has(section)) blockIds.set(section, new Set(section.blocks.map((b) => b.id as string)))
+  return blockIds.get(section)!.has(id)
+}
+
+// A long book has hundreds of sections; one only re-renders when a change touches a block inside it.
+function sameSectionView(a: SectionViewProps, b: SectionViewProps) {
+  const s = b.section
+  const untouched = (x: string | null, y: string | null, same: boolean) => same || (!holds(s, x) && !holds(s, y))
+  return (
+    a.section === s &&
+    a.wrap === b.wrap &&
+    a.pending === b.pending &&
+    a.assetUrl === b.assetUrl &&
+    a.onMarkPress === b.onMarkPress &&
+    (b.pending || a.marks === b.marks || s.blocks.every((block) => sameMarks(a.marks.get(block.id), b.marks.get(block.id)))) &&
+    untouched(a.activeBlock, b.activeBlock, a.activeCard === b.activeCard && a.activeBlock === b.activeBlock) &&
+    untouched(a.tensionBlock, b.tensionBlock, a.tensionCard === b.tensionCard && a.tensionBlock === b.tensionBlock) &&
+    untouched(a.readingId, b.readingId, a.readingId === b.readingId && a.readingStatus === b.readingStatus)
+  )
+}
+
+const sameMarks = (a: Mark[] | undefined, b: Mark[] | undefined) =>
+  a === b || (!!a && !!b && a.length === b.length && a.every((m, i) => m.id === b[i].id && m.start === b[i].start && m.end === b[i].end && m.socratic === b[i].socratic))
+
+// Every board edit rebuilds the marks, so they compare by value; moving a card on the desk must not re-render the book.
+function sameBlockView(a: BlockViewProps, b: BlockViewProps) {
+  return (
+    a.block === b.block &&
+    sameMarks(a.marks, b.marks) &&
+    a.activeCard === b.activeCard &&
+    a.tensionCard === b.tensionCard &&
+    a.tensionBlock === b.tensionBlock &&
+    a.reading === b.reading &&
+    a.src === b.src &&
+    a.onMarkPress === b.onMarkPress
+  )
+}
+
 export function Reader({
   board,
   text: book,
@@ -157,10 +313,16 @@ export function Reader({
     return Math.max(0, at)
   })
   const section = sections[sectionIndex]
+  const sectionIndexRef = useRef(sectionIndex)
+  useLayoutEffect(() => {
+    sectionIndexRef.current = sectionIndex
+  })
+  // Scroll holds the whole book in one flow; Pages lays out one section at a time.
+  const continuous = layout === "scrolled"
   const keep = useRef<string | number | "last" | null>(startAt ? `[data-block="${CSS.escape(startAt)}"]` : null)
 
   const pagesRef = useRef<Pages | null>(null)
-  const pages = usePagination(viewport, measure, layout, `${relayoutKey}|${section.id}`, (): Target => {
+  const pages = usePagination(viewport, measure, layout, continuous ? relayoutKey : `${relayoutKey}|${section.id}`, (): Target => {
     const wanted = keep.current
     keep.current = null
     if (wanted == null) return pagesRef.current?.firstVisible() ?? null
@@ -173,11 +335,11 @@ export function Reader({
   const marksByBlock = useMemo(() => {
     const map = new Map<string, Mark[]>()
     for (const id of board.order) {
-      const span = board.cards[id].span
-      if (!span) continue
-      const list = map.get(span.blockId) ?? []
-      list.push({ id, start: span.start, end: span.end })
-      map.set(span.blockId, list)
+      const card = board.cards[id]
+      if (!card.span) continue
+      const list = map.get(card.span.blockId) ?? []
+      list.push({ id, start: card.span.start, end: card.span.end, socratic: card.author === "socrates" })
+      map.set(card.span.blockId, list)
     }
     return map
   }, [board])
@@ -204,12 +366,118 @@ export function Reader({
     return () => cancelAnimationFrame(frame)
   }, [pages.page, sectionIndex, progress, onPosition])
 
+  const lastPosition = useRef<string | null>(null)
+  useEffect(() => {
+    const el = viewport.current
+    if (!continuous || !el) return
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const first = pagesRef.current?.firstVisible()?.dataset.block
+      if (!first) return
+      setPercent(Math.round(((progress.at.get(first) ?? 0) / progress.total) * 100))
+      const owner = book.sectionOf(first)
+      if (owner) setSectionIndex(sections.indexOf(owner))
+      if (first === lastPosition.current) return
+      lastPosition.current = first
+      onPosition?.(first)
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    el.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      el.removeEventListener("scroll", onScroll)
+      cancelAnimationFrame(frame)
+    }
+  }, [book, continuous, onPosition, progress, sections])
+
+  // Mounting a whole long book at once takes seconds, so the sections around the reader mount first and the rest follow in idle time.
+  const [mounted, setMounted] = useState(() => new Set([sectionIndex - 1, sectionIndex, sectionIndex + 1].filter((i) => i >= 0 && i < sections.length)))
+  const mountedRef = useRef(mounted)
+  const afterMount = useRef<(() => void) | null>(null)
+  // Safari has no scroll anchoring, so the reader holds the first visible block in place itself as sections mount above it.
+  const anchor = useRef<{ el: Element; top: number } | null>(null)
+  const holdAnchor = useCallback(() => {
+    const el = pagesRef.current?.firstVisible()
+    const view = viewport.current
+    anchor.current = el && view ? { el, top: el.getBoundingClientRect().top - view.getBoundingClientRect().top } : null
+  }, [])
+  const mount = useCallback(
+    (update: (current: Set<number>) => Set<number>) => {
+      holdAnchor()
+      setMounted(update)
+    },
+    [holdAnchor],
+  )
+  useLayoutEffect(() => {
+    mountedRef.current = mounted
+    const held = anchor.current
+    const view = viewport.current
+    if (held && view && held.el.isConnected) {
+      const moved = held.el.getBoundingClientRect().top - view.getBoundingClientRect().top - held.top
+      if (Math.abs(moved) > 0.5) view.scrollTop += moved
+    }
+    const run = afterMount.current
+    afterMount.current = null
+    if (run) requestAnimationFrame(run)
+  }, [mounted])
+
+  useEffect(() => {
+    if (!continuous || mounted.size >= sections.length) return
+    const id = idle(() =>
+      mount((current) => {
+        const next = new Set(current)
+        let budget = 400
+        const at = sectionIndexRef.current
+        for (let d = 0; budget > 0 && d < sections.length; d++) {
+          for (const i of [at + d, at - d]) {
+            if (i < 0 || i >= sections.length || next.has(i)) continue
+            next.add(i)
+            budget -= sections[i].blocks.length
+          }
+        }
+        return next
+      }),
+    )
+    return () => cancelIdle(id)
+  }, [continuous, mount, mounted, sections])
+
+  useEffect(() => {
+    const root = viewport.current
+    if (!continuous || !root || typeof IntersectionObserver === "undefined") return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const near = entries.filter((e) => e.isIntersecting).map((e) => sections.findIndex((s) => s.id === (e.target as HTMLElement).dataset.section))
+        if (near.length) mount((current) => (near.every((i) => current.has(i)) ? current : new Set([...current, ...near])))
+      },
+      { root, rootMargin: "150% 0px" },
+    )
+    for (const el of root.querySelectorAll(".reader-section[data-pending]")) observer.observe(el)
+    return () => observer.disconnect()
+  }, [continuous, mount, mounted, sections])
+
+  const reveal = useCallback(
+    (index: number, run: () => void) => {
+      if (mountedRef.current.has(index)) return run()
+      afterMount.current = run
+      mount((current) => new Set(current).add(index))
+    },
+    [mount],
+  )
+
   const goToSection = useCallback(
-    (index: number, target: string | number | "last") => {
+    function go(index: number, target: string | number | "last") {
+      if (continuous && !mountedRef.current.has(index)) return reveal(index, () => go(index, target))
+      if (continuous) {
+        const el = typeof target === "string" ? container.current?.querySelector(target) : container.current?.querySelector(`[data-section="${CSS.escape(sections[index].id)}"]`)
+        if (el && viewport.current) scrollToward(el, viewport.current, typeof target === "string" ? "center" : "start")
+        return
+      }
       keep.current = target
       setSectionIndex(index)
     },
-    [],
+    [continuous, reveal, sections],
   )
 
   const turn = useCallback(
@@ -224,22 +492,24 @@ export function Reader({
   )
 
   const showBlock = useCallback(
-    (blockId: string, selector: string) => {
+    function show(blockId: string, selector: string) {
       const owner = book.sectionOf(blockId)
       const index = owner ? sections.indexOf(owner) : -1
       if (index < 0) return
-      if (index !== sectionIndex) return goToSection(index, selector)
+      if (!continuous && index !== sectionIndex) return goToSection(index, selector)
+      if (continuous && !mountedRef.current.has(index)) return reveal(index, () => show(blockId, selector))
       const el = container.current?.querySelector(selector)
       if (el) pagesRef.current?.show(el)
     },
-    [book, goToSection, sectionIndex, sections],
+    [book, continuous, goToSection, reveal, sectionIndex, sections],
   )
 
   useEffect(() => {
     if (!goTo) return
     onNavigate?.()
     const frame = requestAnimationFrame(() => {
-      if (goTo.section === sectionIndex) {
+      if (continuous) goToSection(goTo.section, 0)
+      else if (goTo.section === sectionIndex) {
         const first = container.current?.querySelector("[data-block]")
         if (first) pagesRef.current?.show(first)
       } else goToSection(goTo.section, 0)
@@ -255,8 +525,9 @@ export function Reader({
       passagesFromHere() {
         const view = viewport.current
         const first = pagesRef.current?.firstVisible() ?? container.current?.querySelector<HTMLElement>("[data-block]")
-        const shown = section.blocks.findIndex((b) => b.id === first?.dataset.block)
-        const start = section.blocks.slice(Math.max(0, shown)).find((b): b is TextBlock => b.kind === "text")
+        const blocks = continuous ? sections.flatMap((s) => s.blocks) : section.blocks
+        const shown = blocks.findIndex((b) => b.id === first?.dataset.block)
+        const start = blocks.slice(Math.max(0, shown)).find((b): b is TextBlock => b.kind === "text")
         const at = start ? book.textBlocks.indexOf(start) : -1
         if (at < 0 || !view) return { passages: [], offset: 0 }
         const passages = book.textBlocks.slice(at).filter((b) => b.text.trim()).map((b) => ({ blockId: b.id as string, text: b.text }))
@@ -270,7 +541,7 @@ export function Reader({
         return { passages, offset: offset - (start!.text.slice(0, offset).match(/\S*$/)?.[0].length ?? 0) }
       },
     }),
-    [book, layout, section],
+    [book, continuous, layout, section, sections],
   )
 
   const reading = aloud && aloud.status !== "idle" ? aloud : null
@@ -281,7 +552,7 @@ export function Reader({
     const index = owner ? sections.indexOf(owner) : -1
     if (index < 0) return
     const frame = requestAnimationFrame(() => {
-      if (index !== sectionIndex) return goToSection(index, `[data-block="${CSS.escape(blockId)}"]`)
+      if ((!continuous && index !== sectionIndex) || (continuous && !mountedRef.current.has(index))) return goToSection(index, `[data-block="${CSS.escape(blockId)}"]`)
       const textEl = container.current?.querySelector(`[data-block-text="${CSS.escape(blockId)}"]`)
       const view = viewport.current
       if (!textEl || !view) return
@@ -312,7 +583,6 @@ export function Reader({
   }, [tension])
 
   useEffect(() => {
-    if (layout !== "paged") return
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target as HTMLElement
@@ -321,13 +591,25 @@ export function Reader({
       if (event.key === " " && target.closest("button, a, [role=button]")) return
       const forward = event.key === "ArrowRight" || event.key === "PageDown" || (event.key === " " && !event.shiftKey)
       const back = event.key === "ArrowLeft" || event.key === "PageUp" || (event.key === " " && event.shiftKey)
+      if (continuous) {
+        const el = viewport.current
+        const line = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0
+        const screen = event.key === "PageDown" || (event.key === " " && !event.shiftKey) ? 1 : event.key === "PageUp" || (event.key === " " && event.shiftKey) ? -1 : 0
+        if (!el || (!line && !screen)) return
+        event.preventDefault()
+        onNavigate?.()
+        // Most of a screen, so the last lines stay in view to read on from.
+        const by = screen ? screen * el.clientHeight * 0.85 : line * parseFloat(getComputedStyle(el).fontSize) * 3
+        el.scrollBy({ top: by, behavior: scrollBehavior() })
+        return
+      }
       if (!forward && !back) return
       event.preventDefault()
       turn(forward ? 1 : -1)
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [layout, turn])
+  }, [continuous, onNavigate, turn])
 
   const swipe = useRef<{ x: number; y: number } | null>(null)
   const wheel = useRef({ sum: 0, last: 0, cooldown: 0 })
@@ -384,62 +666,22 @@ export function Reader({
     })
   }
 
-  const renderText = (block: TextBlock) =>
-    pieces(block, marksByBlock.get(block.id) ?? []).map((piece) => {
-      let node: ReactNode = block.text.slice(piece.start, piece.end)
-      if (piece.run?.em) node = <em>{node}</em>
-      if (piece.run?.strong) node = <strong>{node}</strong>
-      if (!piece.cards.length) return <span key={piece.start}>{node}</span>
-      const socratic = piece.cards.some((id) => board.cards[id]?.author === "socrates")
-      return (
-        <mark
-          key={piece.start}
-          data-cards={piece.cards.join(" ")}
-          data-author={socratic ? "socrates" : "reader"}
-          data-active={activeCard && piece.cards.includes(activeCard) ? "" : undefined}
-          data-tension={tension && piece.cards.includes(tension.cardId) ? "" : undefined}
-          onClick={(e) => {
-            if (!window.getSelection()?.isCollapsed) return
-            e.stopPropagation()
-            onMarkPress(piece.cards[0])
-          }}
-        >
-          {node}
-        </mark>
-      )
-    })
+  const markPress = useRef(onMarkPress)
+  useLayoutEffect(() => {
+    markPress.current = onMarkPress
+  })
+  const pressMark = useCallback((id: string) => markPress.current(id), [])
 
-  const renderBlock = (block: Block) => {
-    if (block.kind === "image") {
-      const src = assetUrl?.(block.asset)
-      return src ? (
-        <figure key={block.id} className="block block-image" data-block={block.id}>
-          <img src={src} alt={block.alt} />
-        </figure>
-      ) : null
-    }
-    const Tag = block.role === "heading" ? HEADINGS[block.level ?? 1] : block.role === "quote" ? "blockquote" : "p"
-    return (
-      <Tag
-        key={block.id}
-        className="block"
-        data-block={block.id}
-        data-role={block.role}
-        data-speaker={block.speaker}
-        data-tension={tension?.blockId === block.id ? "" : undefined}
-        data-reading={reading?.blockId === block.id ? reading.status : undefined}
-      >
-        {block.margin && (
-          <span className="margin-ref" aria-label={`Stephanus ${block.margin}`}>
-            {block.margin}
-          </span>
-        )}
-        {block.speaker && <span className="speaker">{block.speaker}</span>}
-        <span className="block-text" data-block-text={block.id}>
-          {renderText(block)}
-        </span>
-      </Tag>
-    )
+  const marks: MarkProps = {
+    marks: marksByBlock,
+    activeCard,
+    activeBlock: activeCard ? board.cards[activeCard]?.span?.blockId ?? null : null,
+    tensionCard: tension?.cardId ?? null,
+    tensionBlock: tension?.blockId ?? null,
+    readingId: reading?.blockId ?? null,
+    readingStatus: reading?.status,
+    assetUrl,
+    onMarkPress: pressMark,
   }
 
   const last = sectionIndex === sections.length - 1
@@ -479,31 +721,22 @@ export function Reader({
           }}
         >
           <div className="reader-flow">
-            {sectionIndex === 0 && (
+            {(continuous || sectionIndex === 0) && (
               <header className="reader-head">
                 <h1 className="reader-title">{book.book.title}</h1>
                 <p className="reader-sub">{book.book.author}</p>
               </header>
             )}
-            {section.blocks.map(renderBlock)}
-            {layout === "scrolled" && !last && (
-              <button
-                type="button"
-                className="key section-next"
-                onClick={() => {
-                  onNavigate?.()
-                  goToSection(sectionIndex + 1, 0)
-                }}
-              >
-                Next: {sections[sectionIndex + 1].title}
-              </button>
-            )}
+            {continuous
+              ? sections.map((s, index) => <SectionView key={s.id} section={s} wrap pending={!mounted.has(index)} {...marks} />)
+              : <SectionView section={section} wrap={false} pending={false} {...marks} />}
           </div>
         </div>
         {layout === "paged" && (
           <button type="button" className="page-turn" data-direction="forward" aria-label="Next page" disabled={atEnd} onClick={() => turn(1)} />
         )}
         <span ref={measure} className="measure-probe" aria-hidden="true" />
+        {continuous && <span className="reader-progress" aria-hidden="true" />}
       </div>
 
       <footer className="reader-foot">

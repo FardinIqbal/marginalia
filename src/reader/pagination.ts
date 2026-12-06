@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react"
+import { scrollBehavior } from "../motion"
 
 export type Layout = "paged" | "scrolled"
 
@@ -71,6 +72,9 @@ export function usePagination(
     if (!el || !probe) return
     const relayout = () => {
       const keep = anchor()
+      // A scrolled reader keeps the anchor at the same height on screen, so a resize doesn't jump the text.
+      const before = keep instanceof Element ? keep.getBoundingClientRect().top - el.getBoundingClientRect().top : 0
+      const offset = Math.abs(before) < el.clientHeight ? before : 0
       setColumns(layout === "paged" ? columnsFor(el, probe) : 1)
       requestAnimationFrame(() => {
         // A fractional viewport width makes every page turn land a little further off the column edge.
@@ -81,7 +85,7 @@ export function usePagination(
         const wanted = keep === "last" ? total - 1 : typeof keep === "number" ? keep : keep ? pageOf(keep) : pageRef.current
         const target = Math.max(0, Math.min(wanted, total - 1))
         if (layout === "paged") el.scrollLeft = target * (el.clientWidth + GAP)
-        else if (keep instanceof Element) keep.scrollIntoView({ block: "start" })
+        else if (keep instanceof Element) el.scrollTop += keep.getBoundingClientRect().top - el.getBoundingClientRect().top - offset
         else if (keep === 0) el.scrollTop = 0
         pageRef.current = target
         setPage(target)
@@ -109,19 +113,40 @@ export function usePagination(
     },
     show(target) {
       if (layout === "paged") scrollTo(pageOf(target))
-      else (target instanceof Range ? target.startContainer.parentElement : target)?.scrollIntoView({ block: "center" })
+      else {
+        const node = target instanceof Range ? target.startContainer.parentElement : target
+        if (node && viewportRef.current) scrollToward(node, viewportRef.current, "center")
+      }
     },
     firstVisible() {
       const el = viewportRef.current
       if (!el) return null
       const box = el.getBoundingClientRect()
-      for (const block of el.querySelectorAll<HTMLElement>("[data-block]")) {
-        const r = block.getBoundingClientRect()
-        if (layout === "paged" ? r.right > box.left + 1 && r.left < box.right : r.bottom > box.top + 1) return block
+      const blocks = el.querySelectorAll<HTMLElement>("[data-block]")
+      if (layout === "paged") {
+        for (const block of blocks) {
+          const r = block.getBoundingClientRect()
+          if (r.right > box.left + 1 && r.left < box.right) return block
+        }
+        return null
       }
-      return null
+      // A scrolled reader holds the whole book, and this runs on every scroll frame, so it bisects.
+      let low = 0
+      let high = blocks.length
+      while (low < high) {
+        const mid = (low + high) >> 1
+        if (blocks[mid].getBoundingClientRect().bottom > box.top + 1) high = mid
+        else low = mid + 1
+      }
+      return blocks[low] ?? null
     },
   }
 }
 
 export const PAGE_GAP = GAP
+
+/** Glides to a nearby target; a far one is a jump, since a long glide only blurs the text and can overshoot as the page grows. */
+export function scrollToward(node: Element, viewport: HTMLElement, block: ScrollLogicalPosition) {
+  const far = Math.abs(node.getBoundingClientRect().top - viewport.getBoundingClientRect().top) > viewport.clientHeight * 2
+  node.scrollIntoView({ block, behavior: far ? "auto" : scrollBehavior() })
+}
