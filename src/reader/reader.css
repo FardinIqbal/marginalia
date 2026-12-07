@@ -61,6 +61,11 @@
   overscroll-behavior: contain;
   /* Lines fade under the chrome instead of being cut off at a hard edge. */
   mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  scrollbar-width: none;
+}
+
+.reader[data-layout="scrolled"] .reader-viewport::-webkit-scrollbar {
+  display: none;
 }
 
 .reader[data-layout="scrolled"] .reader-flow {

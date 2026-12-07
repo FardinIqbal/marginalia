@@ -17,6 +17,7 @@ import { apply } from "../domain/apply"
 import { CARD_HEIGHT, CARD_WIDTH, emptyBoard, nextTag, type Board, type Command, type NewCard, type Relation, type Tag, type Tension } from "../domain/model"
 import type { BookText, Locator } from "../domain/book"
 import { curve, edgeEnds, edgeLabelSpot, folderBox, link, linkToPoint, placed, SURFACE_HEIGHT, SURFACE_WIDTH } from "./geometry"
+import { startPan } from "./pan"
 
 export type BoardChangeDetails = ChangeDetails
 
@@ -246,7 +247,9 @@ export const argumentBoard = definePrimitive({
       attrs: () => ({ style: css({ width: `${SURFACE_WIDTH}px`, height: `${SURFACE_HEIGHT}px` }) }),
       on: {
         pointerdown: (event, { el, api }) => {
-          if (event.target === el) api.clearSelection()
+          if (event.target !== el) return
+          api.clearSelection()
+          if (el?.parentElement) startPan(event as PointerEvent, el.parentElement)
         },
       },
     }),

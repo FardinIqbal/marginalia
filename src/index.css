@@ -14,7 +14,7 @@
   --active: var(--ds-gray-alpha-200);
   --danger: var(--ds-red-900);
   --success: var(--ds-green-900);
-  --serif: "Geist Serif", ui-serif, Georgia, serif;
+  --serif: "Literata Variable", ui-serif, Georgia, serif;
   --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
   --mono: "Geist Mono", ui-monospace, monospace;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -25,6 +25,8 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ds-gray-alpha-500) transparent;
 }
 
 html {
@@ -235,6 +237,21 @@ mark[data-tension] {
   height: 100%;
   overflow: auto;
   background: var(--surface);
+  scrollbar-width: none;
+}
+
+.board-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.board-surface {
+  cursor: grab;
+}
+
+body[data-panning],
+body[data-panning] .board-surface {
+  cursor: grabbing;
+  user-select: none;
 }
 
 .pane-board:has(.margin-slip:not([data-folded])) .board-scroll {

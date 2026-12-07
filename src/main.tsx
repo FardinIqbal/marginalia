@@ -1,3 +1,5 @@
+import "@fontsource-variable/literata/opsz.css"
+import "@fontsource-variable/literata/opsz-italic.css"
 import "./geist.css"
 import "./index.css"
 import { StrictMode } from "react"

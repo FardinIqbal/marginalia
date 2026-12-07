@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { agent } from "../agent/bridge"
 import type { NewCard } from "../domain/model"
 import { boardOf, renderBoard, text } from "../test/harness"
@@ -142,4 +142,24 @@ describe("board primitive", () => {
     act(() => void handle.undo())
     expect(handle.board).toEqual(seeded)
   })
+})
+
+test("dragging the empty desk with a mouse pans it, and a touch leaves panning to the browser", () => {
+  const { container } = renderBoard(boardOf())
+  const surface = container.querySelector<HTMLElement>(".board-surface")!
+  const scroller = surface.parentElement!
+  const scrollBy = vi.spyOn(scroller, "scrollBy")
+
+  fireEvent.pointerDown(surface, { pointerType: "mouse", button: 0, clientX: 300, clientY: 300 })
+  expect(document.body.dataset.panning).toBe("")
+  fireEvent.pointerMove(window, { clientX: 260, clientY: 280 })
+  expect(scrollBy).toHaveBeenLastCalledWith({ left: 40, top: 20, behavior: "instant" })
+  fireEvent.pointerUp(window, { clientX: 260, clientY: 280 })
+  expect(document.body.dataset.panning).toBeUndefined()
+
+  scrollBy.mockClear()
+  fireEvent.pointerDown(surface, { pointerType: "touch", button: 0, clientX: 300, clientY: 300 })
+  fireEvent.pointerMove(window, { clientX: 200, clientY: 200 })
+  expect(scrollBy).not.toHaveBeenCalled()
+  expect(document.body.dataset.panning).toBeUndefined()
 })
