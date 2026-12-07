@@ -96,9 +96,7 @@
 .reader-sub {
   margin: 0;
   color: var(--muted-foreground);
-  font: 600 0.6875rem/1.4 var(--sans);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font: 400 0.875rem/1.4 var(--sans);
 }
 
 .block {
@@ -169,13 +167,13 @@ h4.block {
 }
 
 .block[data-reading] {
-  --reading-tint: color-mix(in oklch, var(--foreground) 6%, var(--background));
+  --reading-tint: var(--ds-gray-100);
   background: var(--reading-tint);
   box-shadow: 0 0 0 6px var(--reading-tint);
 }
 
 .block[data-reading="paused"] {
-  --reading-tint: color-mix(in oklch, var(--foreground) 3%, var(--background));
+  --reading-tint: var(--ds-gray-100);
 }
 
 .block:has(> .margin-ref) {
@@ -194,8 +192,8 @@ h4.block {
 
 .speaker {
   margin-inline-end: 0.6em;
-  font: 700 0.6875rem/1 var(--sans);
-  letter-spacing: 0.16em;
+  font: 600 0.75rem/1 var(--sans);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -250,7 +248,7 @@ h4.block {
 }
 
 .page-turn:focus-visible {
-  outline: 2px solid var(--foreground);
+  outline: 2px solid var(--ds-focus-color);
   outline-offset: -6px;
 }
 

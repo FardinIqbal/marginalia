@@ -1,32 +1,32 @@
 :root[data-theme="sepia"] {
-  --background: oklch(0.955 0.028 85);
-  --foreground: oklch(0.28 0.035 60);
-  --muted: oklch(0.915 0.032 82);
-  --muted-foreground: oklch(0.48 0.04 65);
-  --border: oklch(0.87 0.032 80);
-  --control: oklch(0.58 0.045 70);
-  --ink-2: oklch(0.38 0.04 60);
-  --surface: oklch(0.935 0.03 83);
-  --dot: oklch(0.82 0.035 80);
-  --shadow-sm: 0 1px 2px oklch(0.3 0.05 60 / 0.08), 0 1px 1px oklch(0.3 0.05 60 / 0.05);
-  --shadow-md: 0 4px 12px oklch(0.3 0.05 60 / 0.1), 0 1px 3px oklch(0.3 0.05 60 / 0.07);
+  --paper: oklch(0.955 0.028 85);
+  --ink: oklch(0.28 0.035 60);
+  --ds-background-100: var(--paper);
+  --ds-background-200: oklch(0.935 0.03 83);
+  --ds-gray-100: color-mix(in oklch, var(--ink) 5%, var(--paper));
+  --ds-gray-200: color-mix(in oklch, var(--ink) 8%, var(--paper));
+  --ds-gray-300: color-mix(in oklch, var(--ink) 10%, var(--paper));
+  --ds-gray-400: color-mix(in oklch, var(--ink) 8%, var(--paper));
+  --ds-gray-500: color-mix(in oklch, var(--ink) 21%, var(--paper));
+  --ds-gray-600: color-mix(in oklch, var(--ink) 34%, var(--paper));
+  --ds-gray-700: color-mix(in oklch, var(--ink) 56%, var(--paper));
+  --ds-gray-800: color-mix(in oklch, var(--ink) 62%, var(--paper));
+  --ds-gray-900: color-mix(in oklch, var(--ink) 70%, var(--paper));
+  --ds-gray-1000: var(--ink);
+  --ds-gray-alpha-100: color-mix(in oklch, var(--ink) 5%, transparent);
+  --ds-gray-alpha-200: color-mix(in oklch, var(--ink) 8%, transparent);
+  --ds-gray-alpha-300: color-mix(in oklch, var(--ink) 10%, transparent);
+  --ds-gray-alpha-400: color-mix(in oklch, var(--ink) 8%, transparent);
+  --ds-gray-alpha-500: color-mix(in oklch, var(--ink) 21%, transparent);
+  --ds-gray-alpha-600: color-mix(in oklch, var(--ink) 34%, transparent);
+  --ds-shadow-small: 0 2px 2px oklch(0.3 0.05 60 / 0.06);
+  --ds-shadow-xl: 0 1px 1px oklch(0.3 0.05 60 / 0.03), 0 4px 8px -4px oklch(0.3 0.05 60 / 0.06), 0 16px 24px -8px oklch(0.3 0.05 60 / 0.09);
   --selection: oklch(0.85 0.05 80);
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --background: oklch(0.17 0 0);
-  --foreground: oklch(0.92 0.005 85);
-  --muted: oklch(0.25 0 0);
-  --muted-foreground: oklch(0.7 0 0);
-  --border: oklch(0.3 0 0);
-  --control: oklch(0.55 0 0);
-  --ink-2: oklch(0.78 0 0);
-  --surface: oklch(0.135 0 0);
-  --dot: oklch(0.3 0 0);
-  --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.4), 0 1px 1px oklch(0 0 0 / 0.3);
-  --shadow-md: 0 4px 12px oklch(0 0 0 / 0.5), 0 1px 3px oklch(0 0 0 / 0.4);
-  --selection: oklch(0.4 0 0);
+  --selection: var(--ds-gray-500);
   color-scheme: dark;
 }
 
@@ -36,7 +36,7 @@
 }
 
 :root[data-theme="dark"] .folder {
-  background: oklch(1 0 0 / 0.03);
+  background: var(--ds-gray-alpha-100);
 }
 
 .read-aa {
@@ -58,7 +58,7 @@
   padding: 16px;
   background: var(--background);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   color: var(--foreground);
   font-family: var(--sans);
@@ -106,8 +106,8 @@
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   padding: 3px;
-  border-radius: 999px;
-  background: color-mix(in oklch, var(--foreground) 6%, var(--background));
+  border-radius: calc(var(--radius-sm) + 3px);
+  background: var(--ds-gray-100);
 }
 
 .read-choice[data-faces] {
@@ -121,7 +121,7 @@
   left: var(--segmented-control-indicator-left);
   width: var(--segmented-control-indicator-width);
   height: var(--segmented-control-indicator-height);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--background);
   box-shadow: var(--shadow-sm), 0 0 0 1px var(--border);
   transition-property: left, width;
@@ -141,7 +141,7 @@
   height: 30px;
   padding: 0 8px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--muted-foreground);
   font: 500 0.8125rem/1 var(--sans);

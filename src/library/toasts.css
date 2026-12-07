@@ -24,7 +24,7 @@
   height: var(--toast-height);
   overflow: hidden;
   padding: 12px 10px 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--background);
   box-shadow: var(--shadow-md), 0 0 0 1px var(--border);
   color: var(--foreground);
@@ -125,7 +125,7 @@
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--foreground);
   color: var(--background);
   font: 600 0.75rem/1 var(--sans);
@@ -149,7 +149,7 @@
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--muted-foreground);
   cursor: pointer;
@@ -162,13 +162,13 @@
 
 .toast-action:focus-visible,
 .toast-close:focus-visible {
-  outline: 2px solid var(--foreground);
+  outline: 2px solid var(--ds-focus-color);
   outline-offset: 2px;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .toast-close:hover {
-    background: color-mix(in oklch, var(--foreground) 8%, var(--background));
+    background: var(--ds-gray-100);
     color: var(--foreground);
   }
 }
