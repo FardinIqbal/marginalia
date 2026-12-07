@@ -98,10 +98,13 @@ body[data-dragging] {
   overflow: hidden;
 }
 
+/* The grab area overhangs both panes, so the line sits on the seam with no gap of its own. */
 .splitter {
   width: 9px;
+  margin-inline: -4px;
   background: transparent;
   position: relative;
+  z-index: 6;
 }
 
 .splitter::after {
@@ -118,6 +121,8 @@ body[data-dragging] {
 .splitter[data-orientation="vertical"] {
   width: auto;
   height: 9px;
+  margin-inline: 0;
+  margin-block: -4px;
 }
 
 .splitter[data-orientation="vertical"]::after {
