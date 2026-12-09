@@ -90,3 +90,8 @@ The excerpt is Benjamin Jowett's translation from Project Gutenberg (ebook
 `scripts/extract-passages.py` builds `src/domain/passages.json` from it. The
 Stephanus numbers in the margin are approximate: they come from a few landmark
 passages, not from a numbered edition.
+
+## License
+
+MIT, in `LICENSE`. The Geist fonts are under the SIL Open Font License, in
+`src/fonts/GEIST-LICENSE.txt`. Jowett's translation is in the public domain.
