@@ -1,0 +1,38 @@
+{
+  "features": [
+    {
+      "name": "paragraph-anchors",
+      "paths": [
+        "src/books/**",
+        "agent.json",
+        "verify_agent.py"
+      ],
+      "verify": [
+        "python3",
+        "-B",
+        "verify_agent.py"
+      ],
+      "invariant": "Keep the 311 original paragraph IDs in order."
+    },
+    {
+      "name": "reader",
+      "paths": [
+        "src/**",
+        "public/**",
+        "package.json",
+        "bun.lock"
+      ],
+      "verify": [
+        "bun",
+        "run",
+        "test"
+      ],
+      "invariant": "Import, annotations and export survive the reader tests."
+    }
+  ],
+  "rules": [
+    "src/domain/book.test.ts"
+  ],
+  "model": null,
+  "live": null
+}
